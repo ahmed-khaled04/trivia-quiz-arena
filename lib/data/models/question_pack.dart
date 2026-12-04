@@ -1,3 +1,6 @@
+import 'difficulty.dart';
+import 'question.dart';
+
 /// A user-written question inside a [QuestionPack].
 class PackQuestion {
   /// [options] is copied into an unmodifiable list.
@@ -23,6 +26,24 @@ class PackQuestion {
   final int correctIndex;
 
   String get correctAnswer => options[correctIndex];
+
+  /// Converts this pack question into a game [Question] so custom packs can
+  /// be played like API questions. Packs have no category or difficulty of
+  /// their own, so the caller supplies them (e.g. the pack title).
+  Question toQuestion({
+    required String category,
+    required Difficulty difficulty,
+  }) => Question(
+    id: id,
+    category: category,
+    difficulty: difficulty,
+    text: text,
+    correctAnswer: correctAnswer,
+    incorrectAnswers: [
+      for (var i = 0; i < options.length; i++)
+        if (i != correctIndex) options[i],
+    ],
+  );
 
   PackQuestion copyWith({
     String? id,

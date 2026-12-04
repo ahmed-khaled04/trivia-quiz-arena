@@ -136,7 +136,11 @@ class AppTheme {
         fillColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.focused)
               ? scheme.primaryContainer
-              : scheme.surfaceContainerLow,
+              // Dark cards use surfaceContainerLow, so fields step one level
+              // up to stay visible inside them.
+              : isLight
+              ? scheme.surfaceContainerLow
+              : scheme.surfaceContainerHigh,
         ),
         contentPadding: EdgeInsets.symmetric(
           horizontal: spacing.mdLg,
@@ -178,6 +182,33 @@ class AppTheme {
           ),
         ),
         showCheckmark: false,
+      ),
+      // Thick rounded track, big round thumb, never any tick dots (even with
+      // divisions), and a purple bubble with the value while dragging.
+      sliderTheme: SliderThemeData(
+        trackHeight: spacing.sm,
+        activeTrackColor: scheme.primary,
+        inactiveTrackColor: scheme.surfaceContainerHigh,
+        disabledActiveTrackColor: scheme.onSurface.withValues(alpha: 0.38),
+        disabledInactiveTrackColor: scheme.surfaceContainerHigh,
+        trackShape: const RoundedRectSliderTrackShape(),
+        tickMarkShape: SliderTickMarkShape.noTickMark,
+        activeTickMarkColor: scheme.primary.withValues(alpha: 0),
+        inactiveTickMarkColor: scheme.primary.withValues(alpha: 0),
+        thumbColor: scheme.primary,
+        thumbShape: RoundSliderThumbShape(
+          enabledThumbRadius: spacing.smMd,
+          elevation: spacing.xs / 2,
+          pressedElevation: spacing.xs,
+        ),
+        overlayColor: scheme.primary.withValues(alpha: 0.14),
+        overlayShape: RoundSliderOverlayShape(overlayRadius: spacing.lg),
+        showValueIndicator: ShowValueIndicator.onDrag,
+        valueIndicatorShape: const RoundedRectSliderValueIndicatorShape(),
+        valueIndicatorColor: scheme.primary,
+        valueIndicatorTextStyle: textTheme.labelLarge?.copyWith(
+          color: scheme.onPrimary,
+        ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
