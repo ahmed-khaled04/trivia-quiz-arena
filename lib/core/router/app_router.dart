@@ -1,0 +1,129 @@
+import 'package:go_router/go_router.dart';
+
+import '../../data/models/game_mode.dart';
+import '../../features/auth/views/forgot_password_view.dart';
+import '../../features/auth/views/login_view.dart';
+import '../../features/auth/views/register_view.dart';
+import '../../features/auth/views/splash_view.dart';
+import '../../features/game/views/game_view.dart';
+import '../../features/game_setup/views/game_setup_view.dart';
+import '../../features/home/views/home_view.dart';
+import '../../features/leaderboard/views/leaderboard_view.dart';
+import '../../features/leaderboard/views/profile_view.dart';
+import '../../features/packs/views/pack_edit_view.dart';
+import '../../features/packs/views/packs_view.dart';
+import '../../features/results/views/results_view.dart';
+import '../../features/settings/views/settings_view.dart';
+import 'app_routes.dart';
+import 'app_shell.dart';
+
+/// Builds the app's [GoRouter].
+///
+/// Call it ONCE (the root widget keeps the instance in its State) so that
+/// rebuilds caused by rotation or theme changes never reset navigation.
+GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
+  return GoRouter(
+    initialLocation: initialLocation,
+    redirect: (context, state) =>
+        state.uri.path == '/' ? AppRoutes.splash : null,
+    routes: [
+      // Full-screen routes, shown above the shell (no bottom bar / rail).
+      GoRoute(
+        path: AppRoutes.splash,
+        name: AppRoutes.splashName,
+        builder: (context, state) => const SplashView(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        name: AppRoutes.loginName,
+        builder: (context, state) => const LoginView(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        name: AppRoutes.registerName,
+        builder: (context, state) => const RegisterView(),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        name: AppRoutes.forgotPasswordName,
+        builder: (context, state) => const ForgotPasswordView(),
+      ),
+      GoRoute(
+        path: AppRoutes.setup,
+        name: AppRoutes.setupName,
+        builder: (context, state) => GameSetupView(
+          mode: GameMode.fromName(
+            state.uri.queryParameters[AppRoutes.modeParam],
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.game,
+        name: AppRoutes.gameName,
+        builder: (context, state) => const GameView(),
+      ),
+      GoRoute(
+        path: AppRoutes.results,
+        name: AppRoutes.resultsName,
+        builder: (context, state) => const ResultsView(),
+      ),
+      // Listed before the shell so /packs/edit opens full-screen.
+      GoRoute(
+        path: AppRoutes.packEdit,
+        name: AppRoutes.packEditName,
+        builder: (context, state) => PackEditView(
+          packId: state.uri.queryParameters[AppRoutes.packIdParam],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.settings,
+        name: AppRoutes.settingsName,
+        builder: (context, state) => const SettingsView(),
+      ),
+
+      // Main shell: one branch (own navigation stack) per tab.
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.home,
+                name: AppRoutes.homeName,
+                builder: (context, state) => const HomeView(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.leaderboard,
+                name: AppRoutes.leaderboardName,
+                builder: (context, state) => const LeaderboardView(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.packs,
+                name: AppRoutes.packsName,
+                builder: (context, state) => const PacksView(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.profile,
+                name: AppRoutes.profileName,
+                builder: (context, state) => const ProfileView(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+}

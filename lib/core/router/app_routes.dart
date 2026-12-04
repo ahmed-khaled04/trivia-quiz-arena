@@ -1,0 +1,53 @@
+import '../../data/models/game_mode.dart';
+
+/// Route paths and names used with go_router.
+///
+/// Navigate with `context.go(AppRoutes.home)` or
+/// `context.goNamed(AppRoutes.homeName)`.
+abstract final class AppRoutes {
+  // Full-screen routes (outside the bottom-nav shell).
+  static const splash = '/splash';
+  static const login = '/login';
+  static const register = '/register';
+  static const forgotPassword = '/forgot-password';
+  static const setup = '/setup';
+  static const game = '/game';
+  static const results = '/results';
+  static const packEdit = '/packs/edit';
+  static const settings = '/settings';
+
+  // Shell tabs.
+  static const home = '/home';
+  static const leaderboard = '/leaderboard';
+  static const packs = '/packs';
+  static const profile = '/profile';
+
+  // Route names.
+  static const splashName = 'splash';
+  static const loginName = 'login';
+  static const registerName = 'register';
+  static const forgotPasswordName = 'forgotPassword';
+  static const setupName = 'setup';
+  static const gameName = 'game';
+  static const resultsName = 'results';
+  static const packEditName = 'packEdit';
+  static const settingsName = 'settings';
+  static const homeName = 'home';
+  static const leaderboardName = 'leaderboard';
+  static const packsName = 'packs';
+  static const profileName = 'profile';
+
+  /// Query parameter keys.
+  static const modeParam = 'mode';
+  static const packIdParam = 'id';
+
+  /// `/setup?mode=<GameMode.name>`, e.g. `/setup?mode=passAndPlay`.
+  static String setupFor(GameMode mode) =>
+      Uri(path: setup, queryParameters: {modeParam: mode.name}).toString();
+
+  /// `/packs/edit` for a new pack, `/packs/edit?id=<packId>` to edit one.
+  static String packEditFor([String? packId]) => Uri(
+    path: packEdit,
+    queryParameters: packId == null ? null : {packIdParam: packId},
+  ).toString();
+}

@@ -16,52 +16,52 @@ class AppTheme {
   static ThemeData get light => _build(_lightScheme);
   static ThemeData get dark => _build(_darkScheme);
 
-  static final ColorScheme _lightScheme = ColorScheme.fromSeed(
-    seedColor: AppPalette.primary,
-  ).copyWith(
-    primary: AppPalette.primary,
-    onPrimary: AppPalette.white,
-    primaryContainer: AppPalette.primarySoft,
-    onPrimaryContainer: AppPalette.primary,
-    secondary: AppPalette.accent,
-    onSecondary: AppPalette.white,
-    error: AppPalette.error,
-    onError: AppPalette.white,
-    surface: AppPalette.white,
-    onSurface: AppPalette.grey900,
-    onSurfaceVariant: AppPalette.grey700,
-    surfaceContainerLowest: AppPalette.white,
-    surfaceContainerLow: AppPalette.grey50,
-    surfaceContainer: AppPalette.grey100,
-    surfaceContainerHigh: AppPalette.grey200,
-    surfaceContainerHighest: AppPalette.grey200,
-    outline: AppPalette.grey300,
-    outlineVariant: AppPalette.grey200,
-  );
+  static final ColorScheme _lightScheme =
+      ColorScheme.fromSeed(seedColor: AppPalette.primary).copyWith(
+        primary: AppPalette.primary,
+        onPrimary: AppPalette.white,
+        primaryContainer: AppPalette.primarySoft,
+        onPrimaryContainer: AppPalette.primary,
+        secondary: AppPalette.accent,
+        onSecondary: AppPalette.white,
+        error: AppPalette.error,
+        onError: AppPalette.white,
+        surface: AppPalette.white,
+        onSurface: AppPalette.grey900,
+        onSurfaceVariant: AppPalette.grey700,
+        surfaceContainerLowest: AppPalette.white,
+        surfaceContainerLow: AppPalette.grey50,
+        surfaceContainer: AppPalette.grey100,
+        surfaceContainerHigh: AppPalette.grey200,
+        surfaceContainerHighest: AppPalette.grey200,
+        outline: AppPalette.grey300,
+        outlineVariant: AppPalette.grey200,
+      );
 
-  static final ColorScheme _darkScheme = ColorScheme.fromSeed(
-    seedColor: AppPalette.primary,
-    brightness: Brightness.dark,
-  ).copyWith(
-    primary: AppPalette.primary,
-    onPrimary: AppPalette.white,
-    primaryContainer: AppPalette.primarySoftDark,
-    onPrimaryContainer: AppPalette.primaryLight,
-    secondary: AppPalette.accent,
-    onSecondary: AppPalette.white,
-    error: AppPalette.error,
-    onError: AppPalette.white,
-    surface: AppPalette.dark1,
-    onSurface: AppPalette.white,
-    onSurfaceVariant: AppPalette.grey300,
-    surfaceContainerLowest: AppPalette.dark1,
-    surfaceContainerLow: AppPalette.dark2,
-    surfaceContainer: AppPalette.dark2,
-    surfaceContainerHigh: AppPalette.dark3,
-    surfaceContainerHighest: AppPalette.dark4,
-    outline: AppPalette.dark4,
-    outlineVariant: AppPalette.dark3,
-  );
+  static final ColorScheme _darkScheme =
+      ColorScheme.fromSeed(
+        seedColor: AppPalette.primary,
+        brightness: Brightness.dark,
+      ).copyWith(
+        primary: AppPalette.primary,
+        onPrimary: AppPalette.white,
+        primaryContainer: AppPalette.primarySoftDark,
+        onPrimaryContainer: AppPalette.primaryLight,
+        secondary: AppPalette.accent,
+        onSecondary: AppPalette.white,
+        error: AppPalette.error,
+        onError: AppPalette.white,
+        surface: AppPalette.dark1,
+        onSurface: AppPalette.white,
+        onSurfaceVariant: AppPalette.grey300,
+        surfaceContainerLowest: AppPalette.dark1,
+        surfaceContainerLow: AppPalette.dark2,
+        surfaceContainer: AppPalette.dark2,
+        surfaceContainerHigh: AppPalette.dark3,
+        surfaceContainerHighest: AppPalette.dark4,
+        outline: AppPalette.dark4,
+        outlineVariant: AppPalette.dark3,
+      );
 
   static ThemeData _build(ColorScheme scheme) {
     final isLight = scheme.brightness == Brightness.light;
