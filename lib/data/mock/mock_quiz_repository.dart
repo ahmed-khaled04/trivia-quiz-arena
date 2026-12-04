@@ -14,9 +14,15 @@ class MockQuizRepository implements QuizRepository {
     return MockData.categories;
   }
 
-  /// Filters by category and difficulty. If too few match, relaxes the
-  /// difficulty first, then the category, so the player still gets [amount]
-  /// questions (or all that exist).
+  /// Behaves like Open Trivia DB: questions never mix categories.
+  ///
+  /// With a [categoryId], only that category is used (an unknown id yields an
+  /// empty list). The requested [difficulty] is preferred; if there are not
+  /// enough, the same category's other difficulties fill the rest. If it is
+  /// still short, fewer than [amount] questions are returned. Without a
+  /// [categoryId], any category is used with the same difficulty preference.
+  /// Each batch is shuffled before taking, so equal filters do not always
+  /// return the same first questions.
   @override
   Future<List<Question>> getQuestions({
     int? categoryId,
@@ -24,37 +30,22 @@ class MockQuizRepository implements QuizRepository {
     int amount = 10,
   }) async {
     await simulateNetworkDelay();
-    // An unknown categoryId leaves this null, i.e. falls back to any category.
-    String? categoryName;
+    var pool = MockData.questions;
     if (categoryId != null) {
-      for (final c in MockData.categories) {
-        if (c.id == categoryId) categoryName = c.name;
-      }
-    }
-    bool inCategory(Question q) =>
-        categoryName == null || q.category == categoryName;
-    bool inDifficulty(Question q) =>
-        difficulty == null || q.difficulty == difficulty;
-
-    final picked = <Question>[];
-    // Each batch is shuffled before taking, so equal filters do not always
-    // return the same first questions.
-    void fill(bool Function(Question) test) {
-      if (picked.length >= amount) return;
-      final batch =
-          MockData.questions
-              .where((q) => test(q) && !picked.contains(q))
-              .toList()
-            ..shuffle();
-      picked.addAll(batch);
+      final matches = MockData.categories.where((c) => c.id == categoryId);
+      if (matches.isEmpty) return const [];
+      final name = matches.first.name;
+      pool = pool.where((q) => q.category == name).toList();
     }
 
-    fill((q) => inCategory(q) && inDifficulty(q));
-    fill(inCategory);
-    fill(inDifficulty);
-    fill((_) => true);
+    final preferred = [
+      ...pool.where((q) => difficulty == null || q.difficulty == difficulty),
+    ]..shuffle();
+    final others = [
+      ...pool.where((q) => difficulty != null && q.difficulty != difficulty),
+    ]..shuffle();
 
-    return picked.take(amount).toList()..shuffle();
+    return [...preferred, ...others].take(amount).toList()..shuffle();
   }
 
   @override

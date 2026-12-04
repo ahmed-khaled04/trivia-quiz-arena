@@ -9,6 +9,7 @@ import '../models/match_result.dart';
 import '../models/player.dart';
 import '../models/question.dart';
 import '../models/question_pack.dart';
+import 'mock_question_bank.dart';
 
 /// Static sample content for MS1. Everything here is local and fictional
 /// apart from the Open Trivia DB category ids.
@@ -68,8 +69,11 @@ abstract final class MockData {
   static const _med = Difficulty.medium;
   static const _hard = Difficulty.hard;
 
-  /// 41 questions across 12 categories and all three difficulties.
+  /// 144 questions: every one of the 12 categories has at least 12, with at
+  /// least 3 of each difficulty. The base list is extended by
+  /// [mockExtraQuestions].
   static final List<Question> questions = [
+    ...mockExtraQuestions,
     _q(
       1,
       'General Knowledge',
