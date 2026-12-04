@@ -17,6 +17,7 @@ import 'data/repositories/player_stats_repository.dart';
 import 'data/repositories/quiz_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'features/auth/view_models/auth_view_model.dart';
+import 'features/game/view_models/game_view_model.dart';
 import 'features/settings/view_models/theme_view_model.dart';
 
 Future<void> main() async {
@@ -50,6 +51,14 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(
           create: (ctx) => AuthViewModel(ctx.read<AuthRepository>()),
+        ),
+        // App-wide so the running game and its countdown survive rotation
+        // and navigation (setup -> game -> results).
+        ChangeNotifierProvider(
+          create: (ctx) => GameViewModel(
+            quizRepository: ctx.read<QuizRepository>(),
+            statsRepository: ctx.read<PlayerStatsRepository>(),
+          ),
         ),
       ],
       child: const QuizArenaApp(),

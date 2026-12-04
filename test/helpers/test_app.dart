@@ -17,6 +17,7 @@ import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
 import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/auth/view_models/auth_view_model.dart';
+import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 import 'package:quiz_arena/features/settings/view_models/theme_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,12 +30,14 @@ Future<SettingsRepository> testSettingsRepository() async {
 /// The full app with the same provider tree as `main.dart` (mock
 /// repositories plus the app-wide view-models), since tests do not run
 /// `main()`. [createAuthViewModel] lets a test inject an instrumented
-/// AuthViewModel subclass.
+/// AuthViewModel subclass; [createGameViewModel] lets a test inject a
+/// GameViewModel with a controllable clock or fake repositories.
 Widget buildTestApp(
   SettingsRepository settings, {
   GoRouter? router,
   AuthRepository? authRepository,
   AuthViewModel Function(AuthRepository repository)? createAuthViewModel,
+  GameViewModel Function(BuildContext context)? createGameViewModel,
 }) {
   return MultiProvider(
     providers: [
@@ -56,6 +59,14 @@ Widget buildTestApp(
         create: (ctx) => (createAuthViewModel ?? AuthViewModel.new)(
           ctx.read<AuthRepository>(),
         ),
+      ),
+      ChangeNotifierProvider(
+        create:
+            createGameViewModel ??
+            (ctx) => GameViewModel(
+              quizRepository: ctx.read<QuizRepository>(),
+              statsRepository: ctx.read<PlayerStatsRepository>(),
+            ),
       ),
     ],
     child: QuizArenaApp(router: router),
