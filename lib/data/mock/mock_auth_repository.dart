@@ -1,0 +1,59 @@
+import '../models/player.dart';
+import '../repositories/auth_repository.dart';
+import 'mock_data.dart';
+import 'mock_delay.dart';
+
+/// In-memory [AuthRepository]. Any non-empty email with a password of at
+/// least 6 characters signs in.
+class MockAuthRepository implements AuthRepository {
+  Player? _player;
+
+  @override
+  Player? get currentPlayer => _player;
+
+  @override
+  Future<Player> signIn(String email, String password) async {
+    await simulateNetworkDelay();
+    if (email.trim().isEmpty || password.length < 6) {
+      throw Exception('Invalid email or password.');
+    }
+    return _player = MockData.currentPlayer;
+  }
+
+  @override
+  Future<Player> register(
+    String nickname,
+    String email,
+    String password,
+  ) async {
+    await simulateNetworkDelay();
+    if (nickname.trim().isEmpty ||
+        email.trim().isEmpty ||
+        password.length < 6) {
+      throw Exception('Please fill all fields (password: 6+ characters).');
+    }
+    return _player = Player(id: MockData.newId('p'), nickname: nickname.trim());
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    await simulateNetworkDelay();
+    if (email.trim().isEmpty) throw Exception('Email is required.');
+  }
+
+  @override
+  Future<Player> signInAsGuest() async {
+    await simulateNetworkDelay();
+    return _player = Player(
+      id: MockData.newId('guest'),
+      nickname: 'Guest',
+      isGuest: true,
+    );
+  }
+
+  @override
+  Future<void> signOut() async {
+    await simulateNetworkDelay();
+    _player = null;
+  }
+}
