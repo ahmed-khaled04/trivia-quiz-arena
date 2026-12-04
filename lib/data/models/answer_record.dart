@@ -8,6 +8,7 @@ class AnswerRecord {
     required this.isCorrect,
     required this.timeTaken,
     required this.pointsEarned,
+    this.skipped = false,
   });
 
   factory AnswerRecord.fromJson(Map<String, dynamic> json) => AnswerRecord(
@@ -16,6 +17,7 @@ class AnswerRecord {
     isCorrect: json['isCorrect'] as bool,
     timeTaken: Duration(milliseconds: json['timeTakenMs'] as int),
     pointsEarned: json['pointsEarned'] as int,
+    skipped: json['skipped'] as bool? ?? false,
   );
 
   final Question question;
@@ -26,7 +28,11 @@ class AnswerRecord {
   final Duration timeTaken;
   final int pointsEarned;
 
-  bool get timedOut => chosenAnswer == null;
+  /// True when the player used their skip lifeline on this question.
+  final bool skipped;
+
+  /// True when no answer was chosen and the question was not skipped.
+  bool get timedOut => chosenAnswer == null && !skipped;
 
   Map<String, dynamic> toJson() => {
     'question': question.toJson(),
@@ -34,6 +40,7 @@ class AnswerRecord {
     'isCorrect': isCorrect,
     'timeTakenMs': timeTaken.inMilliseconds,
     'pointsEarned': pointsEarned,
+    'skipped': skipped,
   };
 
   @override
@@ -43,9 +50,16 @@ class AnswerRecord {
       other.chosenAnswer == chosenAnswer &&
       other.isCorrect == isCorrect &&
       other.timeTaken == timeTaken &&
-      other.pointsEarned == pointsEarned;
+      other.pointsEarned == pointsEarned &&
+      other.skipped == skipped;
 
   @override
-  int get hashCode =>
-      Object.hash(question, chosenAnswer, isCorrect, timeTaken, pointsEarned);
+  int get hashCode => Object.hash(
+    question,
+    chosenAnswer,
+    isCorrect,
+    timeTaken,
+    pointsEarned,
+    skipped,
+  );
 }
