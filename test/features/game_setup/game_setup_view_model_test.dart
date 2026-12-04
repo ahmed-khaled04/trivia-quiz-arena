@@ -17,6 +17,8 @@ GameSetupViewModel _vm(
 );
 
 void main() {
+  _initialConfigTests();
+
   group('loading', () {
     test('loads categories with a loading state', () async {
       final vm = _vm(GameMode.solo);
@@ -249,6 +251,140 @@ void main() {
       expect(config.playerNames, ['Sara', 'Omar', 'Lina']);
       expect(config.questionCount, 10);
       expect(config.isValid, isTrue);
+    });
+  });
+}
+
+void _initialConfigTests() {
+  GameConfig config(
+    GameMode mode, {
+    int? categoryId,
+    String categoryName = 'Any category',
+    Difficulty difficulty = Difficulty.hard,
+    int count = 15,
+    List<String> names = const ['You'],
+  }) => GameConfig(
+    mode: mode,
+    categoryId: categoryId,
+    categoryName: categoryName,
+    difficulty: difficulty,
+    questionCount: count,
+    playerNames: names,
+  );
+
+  GameSetupViewModel build(GameMode mode, GameConfig? initial) {
+    final vm = GameSetupViewModel(
+      mode: mode,
+      quizRepository: FakeQuizRepository(),
+      packRepository: FakePackRepository(),
+      initialConfig: initial,
+    );
+    addTearDown(vm.dispose);
+    return vm;
+  }
+
+  group('initialConfig', () {
+    test('restores difficulty and question count', () {
+      final vm = build(GameMode.solo, config(GameMode.solo, count: 20));
+
+      expect(vm.difficulty, Difficulty.hard);
+      expect(vm.questionCount, 20);
+    });
+
+    test('restores the category by id once categories have loaded', () async {
+      final vm = build(
+        GameMode.solo,
+        config(GameMode.solo, categoryId: 22, categoryName: 'Geography'),
+      );
+
+      await vm.load();
+
+      expect(vm.selectedCategory, testCategories[1]);
+    });
+
+    test('an unknown category falls back to any category', () async {
+      final vm = build(
+        GameMode.solo,
+        config(GameMode.solo, categoryId: 999, categoryName: 'Gone'),
+      );
+
+      await vm.load();
+
+      expect(vm.selectedCategory, isNull);
+    });
+
+    test('a config for any category leaves the category unselected', () async {
+      final vm = build(GameMode.solo, config(GameMode.solo));
+
+      await vm.load();
+
+      expect(vm.selectedCategory, isNull);
+    });
+
+    test('restores pass-and-play player names', () {
+      final vm = build(
+        GameMode.passAndPlay,
+        config(GameMode.passAndPlay, names: ['Ann', 'Bob', 'Cy']),
+      );
+
+      expect(vm.playerNames, ['Ann', 'Bob', 'Cy']);
+      expect(vm.playerCount, 3);
+    });
+
+    test('restores the custom pack by title once packs have loaded', () async {
+      final vm = build(
+        GameMode.customPack,
+        config(GameMode.customPack, categoryName: 'Pack shared'),
+      );
+
+      await vm.load();
+
+      expect(vm.selectedPack?.id, 'shared');
+    });
+
+    test('an unknown pack title leaves no pack selected', () async {
+      final vm = build(
+        GameMode.customPack,
+        config(GameMode.customPack, categoryName: 'Deleted pack'),
+      );
+
+      await vm.load();
+
+      expect(vm.selectedPack, isNull);
+    });
+
+    test('a config of another mode is ignored', () async {
+      final vm = build(
+        GameMode.solo,
+        config(
+          GameMode.passAndPlay,
+          categoryId: 22,
+          categoryName: 'Geography',
+          names: ['Ann', 'Bob'],
+        ),
+      );
+
+      await vm.load();
+
+      expect(vm.difficulty, Difficulty.medium);
+      expect(vm.selectedCategory, isNull);
+    });
+
+    test('an out-of-range question count is clamped', () {
+      final vm = build(GameMode.solo, config(GameMode.solo, count: 500));
+
+      expect(vm.questionCount, GameConfig.maxQuestions);
+    });
+
+    test('without an initial config the defaults are unchanged', () async {
+      final vm = build(GameMode.passAndPlay, null);
+
+      await vm.load();
+
+      expect(vm.difficulty, Difficulty.medium);
+      expect(vm.questionCount, GameSetupViewModel.defaultQuestionCount);
+      expect(vm.selectedCategory, isNull);
+      expect(vm.playerNames, ['Player 1', 'Player 2']);
     });
   });
 }

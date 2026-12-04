@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/game/game_config.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
@@ -25,10 +26,14 @@ import '../widgets/start_game_bar.dart';
 /// landscape get two columns (categories / packs left, options and Start
 /// right).
 class GameSetupView extends StatelessWidget {
-  const GameSetupView({super.key, required this.mode});
+  const GameSetupView({super.key, required this.mode, this.initialConfig});
 
   /// Parsed from the `?mode=` query param (defaults to solo).
   final GameMode mode;
+
+  /// Previous game's settings to pre-fill ("Play again"); passed as the
+  /// route's `extra`. Ignored when null or for a different [mode].
+  final GameConfig? initialConfig;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +42,7 @@ class GameSetupView extends StatelessWidget {
         mode: mode,
         quizRepository: context.read(),
         packRepository: context.read(),
+        initialConfig: initialConfig,
       )..load(),
       child: _GameSetupScreen(mode: mode),
     );
@@ -222,22 +228,37 @@ class _GameSetupScreenState extends State<_GameSetupScreen> {
       ],
     );
 
-    return Scaffold(
-      appBar: AppBar(title: Text(GameSetupView.titleFor(mode))),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: spacing.maxContentWidth),
-            child: ResponsiveLayout(
-              phone: (_) => phone(),
-              // A short landscape phone can be narrower than the breakpoint;
-              // it keeps the single column there.
-              wide: (_) => LayoutBuilder(
-                builder: (_, constraints) =>
-                    constraints.maxWidth >= Responsive.wideBreakpoint
-                    ? wide()
-                    : phone(),
+    // Opened from Home, setup sits on top of it and the AppBar shows the
+    // usual back arrow. Opened with `go` (Play again on the results screen,
+    // or a deep link) there is nothing to pop, so back goes home instead.
+    final canPop = context.canPop();
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(AppRoutes.home);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(GameSetupView.titleFor(mode)),
+          leading: canPop
+              ? null
+              : BackButton(onPressed: () => context.go(AppRoutes.home)),
+        ),
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: spacing.maxContentWidth),
+              child: ResponsiveLayout(
+                phone: (_) => phone(),
+                // A short landscape phone can be narrower than the breakpoint;
+                // it keeps the single column there.
+                wide: (_) => LayoutBuilder(
+                  builder: (_, constraints) =>
+                      constraints.maxWidth >= Responsive.wideBreakpoint
+                      ? wide()
+                      : phone(),
+                ),
               ),
             ),
           ),

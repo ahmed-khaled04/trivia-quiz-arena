@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../data/models/game_mode.dart';
+import '../game/game_config.dart';
 import '../../features/auth/views/forgot_password_view.dart';
 import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_view.dart';
@@ -55,6 +56,12 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
           mode: GameMode.fromName(
             state.uri.queryParameters[AppRoutes.modeParam],
           ),
+          // "Play again" passes the previous GameConfig; it is lost on a web
+          // refresh, and setup then shows its defaults.
+          initialConfig: switch (state.extra) {
+            final GameConfig config => config,
+            _ => null,
+          },
         ),
       ),
       GoRoute(

@@ -18,16 +18,18 @@ in each layout.
 - Screen 3 — Game Setup (category, difficulty, question count, players)
 - Screen 4 — Question (timer, score, streak, 50/50, skip, 2×2 grid on wide)
 - Game engine (scoring, lifelines, pass-and-play turns) with unit tests
+- Screen 5 — Results & Review (stats, answer review, standings with ties,
+  Play again back to a pre-filled setup)
 
 ## Remaining screens
 
 ### Screen 5 — Results & Review
-- [ ] Final score, correct count, accuracy, best streak, total time
-- [ ] Review list: each question with the player's answer, the correct answer
+- [x] Final score, correct count, accuracy, best streak, total time
+- [x] Review list: each question with the player's answer, the correct answer
       and the time taken
-- [ ] Pass-and-play standings with the winner (ties handled)
-- [ ] "Play again" and "Home" actions; clear the finished game when leaving
-- [ ] Phone and wide layouts
+- [x] Pass-and-play standings with the winner (ties handled)
+- [x] "Play again" and "Home" actions; clear the finished game when leaving
+- [x] Phone and wide layouts
 
 ### Screen 6 — Leaderboards & Profile
 - [ ] Leaderboard tab: Global / Weekly rankings, current player highlighted

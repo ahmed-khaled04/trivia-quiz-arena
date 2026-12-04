@@ -15,14 +15,22 @@ import '../../../data/repositories/quiz_repository.dart';
 ///
 /// Screen-scoped: GameSetupView creates it and calls [load] once. Every
 /// selection lives here, so a rotation or layout switch keeps it.
+///
+/// "Play again" passes the previous game's settings as [initialConfig]; see
+/// [_applyInitialConfig] for what is restored.
 class GameSetupViewModel extends ChangeNotifier {
   GameSetupViewModel({
     required this.mode,
     required this._quizRepository,
     required this._packRepository,
+    GameConfig? initialConfig,
   }) : _playerNames = [
          for (var i = 1; i <= GameConfig.minPlayers; i++) 'Player $i',
-       ];
+       ] {
+    if (initialConfig != null && initialConfig.mode == mode) {
+      _applyInitialConfig(initialConfig);
+    }
+  }
 
   /// Shown as the category when none is picked.
   static const anyCategoryName = 'Any category';
@@ -55,6 +63,37 @@ class GameSetupViewModel extends ChangeNotifier {
   int _questionCount = defaultQuestionCount;
   final List<String> _playerNames;
   String _friendNickname = '';
+
+  /// Title of the pack to re-select once packs load ("Play again" on a
+  /// custom-pack game). Configs only keep the pack title, not its id.
+  String? _pendingPackTitle;
+
+  /// Pre-fills the selections from a previous game's [config]: difficulty,
+  /// question count, pass-and-play names and the category (matched by id
+  /// once categories load) or the pack (matched by title once packs load).
+  /// Anything that cannot be restored keeps its default.
+  void _applyInitialConfig(GameConfig config) {
+    _difficulty = config.difficulty;
+    _questionCount = config.questionCount.clamp(
+      GameConfig.minQuestions,
+      GameConfig.maxQuestions,
+    );
+    final names = config.playerNames;
+    if (isPassAndPlay &&
+        names.length >= GameConfig.minPlayers &&
+        names.length <= GameConfig.maxPlayers) {
+      _playerNames
+        ..clear()
+        ..addAll(names);
+    }
+    final categoryId = config.categoryId;
+    if (usesPacks) {
+      _pendingPackTitle = config.categoryName;
+    } else if (categoryId != null) {
+      // Kept until load() replaces it with the loaded category of that id.
+      _selectedCategory = Category(id: categoryId, name: config.categoryName);
+    }
+  }
 
   // ---- Loading ----
 
@@ -101,9 +140,25 @@ class GameSetupViewModel extends ChangeNotifier {
         for (final p in [..._myPacks, ..._sharedPacks]) {
           if (p.id == selectedId) _selectedPack = p;
         }
+        // "Play again": re-select the previous game's pack by title.
+        final pendingTitle = _pendingPackTitle;
+        _pendingPackTitle = null;
+        if (_selectedPack == null && pendingTitle != null) {
+          for (final p in [..._myPacks, ..._sharedPacks]) {
+            if (p.title == pendingTitle) {
+              _selectedPack = p;
+              break;
+            }
+          }
+        }
       } else {
         _categories = await _quizRepository.getCategories();
-        if (!_categories.contains(_selectedCategory)) _selectedCategory = null;
+        // Keep the selection (matched by id) if it still exists.
+        final selectedId = _selectedCategory?.id;
+        _selectedCategory = null;
+        for (final c in _categories) {
+          if (c.id == selectedId) _selectedCategory = c;
+        }
       }
     } catch (_) {
       _loadError = usesPacks
