@@ -3,6 +3,18 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'data/mock/mock_auth_repository.dart';
+import 'data/mock/mock_challenge_repository.dart';
+import 'data/mock/mock_leaderboard_repository.dart';
+import 'data/mock/mock_pack_repository.dart';
+import 'data/mock/mock_player_stats_repository.dart';
+import 'data/mock/mock_quiz_repository.dart';
+import 'data/repositories/auth_repository.dart';
+import 'data/repositories/challenge_repository.dart';
+import 'data/repositories/leaderboard_repository.dart';
+import 'data/repositories/pack_repository.dart';
+import 'data/repositories/player_stats_repository.dart';
+import 'data/repositories/quiz_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'features/settings/view_models/theme_view_model.dart';
 
@@ -16,6 +28,22 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        // Repositories are registered by their abstract type, so view-models
+        // only depend on the interface. MS1 uses mocks; MS2 swaps in the real
+        // implementations here without touching any view or view-model.
+        Provider<SettingsRepository>.value(value: settingsRepository),
+        Provider<AuthRepository>(create: (_) => MockAuthRepository()),
+        Provider<QuizRepository>(create: (_) => MockQuizRepository()),
+        Provider<LeaderboardRepository>(
+          create: (_) => MockLeaderboardRepository(),
+        ),
+        Provider<ChallengeRepository>(create: (_) => MockChallengeRepository()),
+        Provider<PackRepository>(create: (_) => MockPackRepository()),
+        Provider<PlayerStatsRepository>(
+          create: (_) => MockPlayerStatsRepository(),
+        ),
+
+        // App-wide view-models.
         ChangeNotifierProvider(
           create: (_) => ThemeViewModel(settingsRepository),
         ),
