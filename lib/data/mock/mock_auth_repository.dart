@@ -32,6 +32,9 @@ class MockAuthRepository implements AuthRepository {
         password.length < 6) {
       throw Exception('Please fill all fields (password: 6+ characters).');
     }
+    // Nickname format is checked by Validators.nickname in the UI. Uniqueness
+    // is a server-side rule: the real repository (MS2) rejects a taken
+    // nickname by throwing, while this mock accepts every nickname.
     return _player = Player(id: MockData.newId('p'), nickname: nickname.trim());
   }
 
