@@ -139,8 +139,8 @@ class AppTheme {
               : scheme.surfaceContainerLow,
         ),
         contentPadding: EdgeInsets.symmetric(
-          horizontal: spacing.md + spacing.xs,
-          vertical: spacing.md + spacing.xs,
+          horizontal: spacing.mdLg,
+          vertical: spacing.mdLg,
         ),
         hintStyle: textTheme.bodyLarge?.copyWith(color: AppPalette.grey500),
         border: OutlineInputBorder(

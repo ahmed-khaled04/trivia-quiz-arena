@@ -10,6 +10,9 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
     required this.md,
     required this.lg,
     required this.xl,
+    required this.smMd,
+    required this.mdLg,
+    required this.maxContentWidth,
     required this.radiusSm,
     required this.radiusMd,
     required this.radiusLg,
@@ -22,6 +25,9 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
     md: 16,
     lg: 24,
     xl: 32,
+    smMd: 12,
+    mdLg: 20,
+    maxContentWidth: 1200,
     radiusSm: 8,
     radiusMd: 16,
     radiusLg: 24,
@@ -32,6 +38,15 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
   final double md;
   final double lg;
   final double xl;
+
+  /// Between [sm] and [md] (12): gaps inside cards, icon badge padding.
+  final double smMd;
+
+  /// Between [md] and [lg] (20): screen padding, gaps between cards.
+  final double mdLg;
+
+  /// Widest a screen's content may grow on large tablets (1200).
+  final double maxContentWidth;
 
   final double radiusSm;
   final double radiusMd;
@@ -44,6 +59,9 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
     double? md,
     double? lg,
     double? xl,
+    double? smMd,
+    double? mdLg,
+    double? maxContentWidth,
     double? radiusSm,
     double? radiusMd,
     double? radiusLg,
@@ -54,6 +72,9 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
       md: md ?? this.md,
       lg: lg ?? this.lg,
       xl: xl ?? this.xl,
+      smMd: smMd ?? this.smMd,
+      mdLg: mdLg ?? this.mdLg,
+      maxContentWidth: maxContentWidth ?? this.maxContentWidth,
       radiusSm: radiusSm ?? this.radiusSm,
       radiusMd: radiusMd ?? this.radiusMd,
       radiusLg: radiusLg ?? this.radiusLg,
@@ -70,6 +91,9 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
       md: lerpDouble(md, other.md, t)!,
       lg: lerpDouble(lg, other.lg, t)!,
       xl: lerpDouble(xl, other.xl, t)!,
+      smMd: lerpDouble(smMd, other.smMd, t)!,
+      mdLg: lerpDouble(mdLg, other.mdLg, t)!,
+      maxContentWidth: lerpDouble(maxContentWidth, other.maxContentWidth, t)!,
       radiusSm: lerpDouble(radiusSm, other.radiusSm, t)!,
       radiusMd: lerpDouble(radiusMd, other.radiusMd, t)!,
       radiusLg: lerpDouble(radiusLg, other.radiusLg, t)!,
