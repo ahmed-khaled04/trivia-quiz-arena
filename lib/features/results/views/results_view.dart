@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -83,6 +84,17 @@ class _ResultsViewState extends State<ResultsView> {
     _game.quit();
   }
 
+  /// Copies the result as text so the player can paste it into a chat.
+  Future<void> _copyResult() async {
+    final results = _results;
+    if (results == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: results.shareText));
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Result copied. Paste it into a chat!')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final results = _results;
@@ -90,7 +102,11 @@ class _ResultsViewState extends State<ResultsView> {
     // is narrower than the breakpoint keeps the single column.
     final wide = MediaQuery.sizeOf(context).width >= Responsive.wideBreakpoint;
     final spacing = context.spacing;
-    final actions = ResultsActions(onPlayAgain: _playAgain, onHome: _goHome);
+    final actions = ResultsActions(
+      onPlayAgain: _playAgain,
+      onHome: _goHome,
+      onCopy: _copyResult,
+    );
 
     return PopScope(
       canPop: false,

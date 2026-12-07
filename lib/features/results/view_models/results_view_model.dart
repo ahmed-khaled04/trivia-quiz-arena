@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
+import '../../../core/constants/app_brand.dart';
 import '../../../core/game/game_config.dart';
 import '../../../core/game/game_engine.dart';
 import '../../../data/models/answer_record.dart';
@@ -151,6 +152,35 @@ class ResultsViewModel extends ChangeNotifier {
     }
     _selectedIndex = index;
     notifyListeners();
+  }
+
+  /// The result as plain text, for the "Copy result" button:
+  ///
+  ///     Quiz Arena: Science (Easy)
+  ///     I scored 820 points: 7/10 correct (70%), best streak 4.
+  ///
+  /// In pass-and-play the headline and every player's score are listed.
+  String get shareText {
+    final title =
+        '${AppBrand.name}: ${config.categoryName} (${config.difficulty.label})';
+    final player = selected;
+    if (player == null) return title;
+
+    if (!hasStandings) {
+      return '$title\n'
+          'I scored ${player.score} points: '
+          '${player.correctCount}/${player.totalQuestions} correct '
+          '(${player.accuracyPercent}%), best streak ${player.bestStreak}.';
+    }
+
+    final lines = [
+      title,
+      ?headline, // only added when there is one
+      for (final p in standings)
+        '${p.rank}. ${p.name}: ${p.score} points '
+            '(${p.correctCount}/${p.totalQuestions} correct)',
+    ];
+    return lines.join('\n');
   }
 
   /// Short time for the UI: "4.2s" under a minute, otherwise "1:05".
