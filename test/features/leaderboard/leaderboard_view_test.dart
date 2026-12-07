@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:quiz_arena/core/router/app_router.dart';
+import 'package:quiz_arena/core/router/app_routes.dart';
+import 'package:quiz_arena/core/theme/app_theme.dart';
+import 'package:quiz_arena/data/models/leaderboard_entry.dart';
+import 'package:quiz_arena/data/repositories/leaderboard_repository.dart';
+import 'package:quiz_arena/features/leaderboard/views/leaderboard_view.dart';
+
+import '../../helpers/test_app.dart';
+
+List<LeaderboardEntry> _board(List<int> scores, {int? currentAt}) => [
+  for (var i = 0; i < scores.length; i++)
+    LeaderboardEntry(
+      rank: i + 1,
+      playerId: 'p$i',
+      nickname: 'Player $i',
+      score: scores[i],
+      isCurrentPlayer: i == currentAt,
+    ),
+];
+
+/// Answers instantly; throws while [fail] is set and counts the loads.
+class _FakeLeaderboardRepository implements LeaderboardRepository {
+  bool fail = false;
+  int loads = 0;
+
+  @override
+  Future<List<LeaderboardEntry>> getGlobalLeaderboard() async {
+    loads++;
+    if (fail) throw Exception('offline');
+    return _board([5000, 4000, 3000], currentAt: 2);
+  }
+
+  @override
+  Future<List<LeaderboardEntry>> getWeeklyLeaderboard() async {
+    if (fail) throw Exception('offline');
+    return _board([700, 600], currentAt: 0);
+  }
+}
+
+/// The Leaderboard tab inside the real app shell, so the test also covers
+/// the switch from bottom bar (phone) to navigation rail (wide).
+Widget _app(LeaderboardRepository repository) {
+  final router = createAppRouter(initialLocation: AppRoutes.leaderboard);
+  addTearDown(router.dispose);
+  return Provider<LeaderboardRepository>.value(
+    value: repository,
+    child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+  );
+}
+
+int _selectedTab(WidgetTester tester) =>
+    DefaultTabController.of(tester.element(find.byType(TabBar))).index;
+
+void main() {
+  testWidgets('shows the global ranking and the player rank', (tester) async {
+    setWindowSize(tester, const Size(390, 844));
+    await tester.pumpWidget(_app(_FakeLeaderboardRepository()));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LeaderboardView), findsOneWidget);
+    expect(find.text('5000'), findsOneWidget);
+    expect(find.text('Your rank: #3'), findsOneWidget);
+  });
+
+  testWidgets('the Weekly tab shows the weekly ranking', (tester) async {
+    setWindowSize(tester, const Size(390, 844));
+    await tester.pumpWidget(_app(_FakeLeaderboardRepository()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Weekly'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('700'), findsOneWidget);
+    expect(find.text('5000'), findsNothing);
+    expect(find.text('Your rank: #1'), findsOneWidget);
+  });
+
+  testWidgets('rotating keeps the Weekly tab without reloading', (
+    tester,
+  ) async {
+    final repository = _FakeLeaderboardRepository();
+    setWindowSize(tester, const Size(390, 844));
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly'));
+    await tester.pumpAndSettle();
+
+    // Landscape: the shell swaps the bottom bar for a navigation rail.
+    setWindowSize(tester, const Size(844, 390));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(_selectedTab(tester), 1);
+    expect(find.text('700'), findsOneWidget);
+    expect(repository.loads, 1);
+  });
+
+  testWidgets('shows an error with a retry button that reloads', (
+    tester,
+  ) async {
+    final repository = _FakeLeaderboardRepository()..fail = true;
+    setWindowSize(tester, const Size(390, 844));
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Try again'), findsOneWidget);
+
+    repository.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('5000'), findsOneWidget);
+  });
+}
