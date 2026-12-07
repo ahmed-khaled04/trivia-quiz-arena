@@ -6,11 +6,12 @@ import '../../../core/constants/app_brand.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../data/repositories/settings_repository.dart';
 import '../view_models/auth_view_model.dart';
 import '../widgets/app_logo.dart';
 
-/// Splash screen: animated logo and a loading indicator, then moves on to
-/// home (session already active) or login after [SplashView.duration].
+/// Animated splash that opens onboarding on first launch, or Home or Login
+/// for returning players after [SplashView.duration].
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
 
@@ -54,6 +55,10 @@ class _SplashViewState extends State<SplashView>
   void _onStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || _navigated || !mounted) return;
     _navigated = true;
+    if (!context.read<SettingsRepository>().hasSeenOnboarding()) {
+      context.go(AppRoutes.onboarding);
+      return;
+    }
     final signedIn = context.read<AuthViewModel>().isSignedIn;
     context.go(signedIn ? AppRoutes.home : AppRoutes.login);
   }

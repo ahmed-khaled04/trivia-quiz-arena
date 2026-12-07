@@ -29,6 +29,7 @@ class QuestionLayout extends StatelessWidget {
     super.key,
     required this.onClose,
     required this.onNext,
+    this.trailing,
   });
 
   /// Close (X) button: confirm, then quit.
@@ -36,6 +37,7 @@ class QuestionLayout extends StatelessWidget {
 
   /// "Next" / "See results" after a resolved question.
   final VoidCallback onNext;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +141,7 @@ class QuestionLayout extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: spacing.maxContentWidth),
         child: Column(
           children: [
-            GameTopBar(onClose: onClose),
+            GameTopBar(onClose: onClose, trailing: trailing),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),

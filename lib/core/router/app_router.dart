@@ -9,14 +9,18 @@ import '../../features/auth/views/splash_view.dart';
 import '../../features/game/views/game_view.dart';
 import '../../features/game/views/gameplay_preferences_view.dart';
 import '../../features/game_setup/views/game_setup_view.dart';
+import '../../features/game_setup/views/how_to_play_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../features/leaderboard/views/leaderboard_view.dart';
 import '../../features/leaderboard/views/profile_view.dart';
+import '../../features/notifications/views/notifications_view.dart';
+import '../../features/onboarding/views/onboarding_view.dart';
 import '../../data/models/question_pack.dart';
 import '../../features/packs/views/pack_edit_view.dart';
 import '../../features/packs/views/pack_preview_view.dart';
 import '../../features/packs/views/packs_view.dart';
 import '../../features/results/views/results_view.dart';
+import '../../features/settings/views/about_view.dart';
 import '../../features/settings/views/settings_view.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
@@ -36,6 +40,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
         path: AppRoutes.splash,
         name: AppRoutes.splashName,
         builder: (context, state) => const SplashView(),
+      ),
+      GoRoute(
+        path: AppRoutes.onboarding,
+        name: AppRoutes.onboardingName,
+        builder: (context, state) => const OnboardingView(),
       ),
       GoRoute(
         path: AppRoutes.login,
@@ -66,6 +75,13 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
             _ => null,
           },
         ),
+        routes: [
+          GoRoute(
+            path: 'how-to-play',
+            name: AppRoutes.howToPlayName,
+            builder: (context, state) => const HowToPlayView(),
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.game,
@@ -101,11 +117,23 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
         path: AppRoutes.settings,
         name: AppRoutes.settingsName,
         builder: (context, state) => const SettingsView(),
+        routes: [
+          GoRoute(
+            path: 'about',
+            name: AppRoutes.aboutName,
+            builder: (context, state) => const AboutView(),
+          ),
+          GoRoute(
+            path: 'gameplay',
+            name: AppRoutes.gameplayPreferencesName,
+            builder: (context, state) => const GameplayPreferencesView(),
+          ),
+        ],
       ),
       GoRoute(
-        path: AppRoutes.gameplayPreferences,
-        name: AppRoutes.gameplayPreferencesName,
-        builder: (context, state) => const GameplayPreferencesView(),
+        path: AppRoutes.notifications,
+        name: AppRoutes.notificationsName,
+        builder: (context, state) => const NotificationsView(),
       ),
 
       // Main shell: one branch (own navigation stack) per tab.

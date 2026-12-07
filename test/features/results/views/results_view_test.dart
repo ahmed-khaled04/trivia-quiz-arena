@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:quiz_arena/core/game/game_config.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
+import 'package:quiz_arena/core/widgets/voice_command_button.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
@@ -326,6 +327,8 @@ void main() {
       final home = tester.getTopLeft(find.text('Home'));
       expect(home.dx, lessThan(review.dx));
       expect(find.byType(VerticalDivider), findsOneWidget);
+      expect(find.byType(VoiceCommandButton).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a phone shows one column with actions at the bottom', (
@@ -336,6 +339,7 @@ void main() {
       await _pump(tester, vm, size: const Size(400, 3000));
 
       expect(find.byType(VerticalDivider), findsNothing);
+      expect(find.byType(VoiceCommandButton).hitTestable(), findsOneWidget);
       final summary = tester.getTopLeft(find.text('Final score'));
       final review = tester.getTopLeft(find.text('Answer review'));
       expect((review.dx - summary.dx).abs(), lessThan(200));
@@ -376,7 +380,7 @@ void main() {
       expect(find.text('Home screen'), findsOneWidget);
     });
 
-    testWidgets('Play again opens setup pre-filled and clears the game', (
+    testWidgets('Play again keeps setup choices after the voice sheet', (
       tester,
     ) async {
       final vm = await _finishedSolo(
@@ -391,6 +395,22 @@ void main() {
       );
       addTearDown(vm.dispose);
       await _pump(tester, vm);
+
+      final score = _scoreText(tester);
+      final mic = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(VoiceCommandButton),
+      );
+      await tester.tap(mic);
+      await tester.pumpAndSettle();
+      expect(find.text('Listening…'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Listening…'), findsNothing);
+      expect(find.byType(ResultsView), findsOneWidget);
+      expect(vm.isFinished, isTrue);
+      expect(_scoreText(tester), score);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Play again'));
       await tester.pumpAndSettle();

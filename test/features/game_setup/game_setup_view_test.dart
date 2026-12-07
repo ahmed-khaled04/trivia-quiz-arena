@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
+import 'package:quiz_arena/core/widgets/voice_command_button.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
@@ -123,7 +124,7 @@ void main() {
     expect(find.text('Geography'), findsOneWidget);
   });
 
-  testWidgets('solo Start calls startGame with the chosen config', (
+  testWidgets('solo Start keeps the chosen config after the voice sheet', (
     tester,
   ) async {
     setWindowSize(tester, const Size(390, 844));
@@ -134,6 +135,20 @@ void main() {
     await _tap(tester, find.text('Geography'));
     await _tap(tester, find.widgetWithText(ChoiceChip, 'Hard'));
     await _tap(tester, find.byKey(QuestionCountPicker.quickPickKey(20)));
+
+    final mic = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.byType(VoiceCommandButton),
+    );
+    await tester.tap(mic);
+    await tester.pumpAndSettle();
+    expect(find.text('Listening…'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Listening…'), findsNothing);
+    expect(find.byType(GameSetupView), findsOneWidget);
+    expect(game.startedConfigs, isEmpty);
+
     await tester.tap(_start);
     await tester.pump();
     // Spinner in the button while the game loads.
@@ -362,6 +377,7 @@ void main() {
         }
         expect(tester.takeException(), isNull);
         expect(_start, findsOneWidget);
+        expect(find.byType(VoiceCommandButton).hitTestable(), findsOneWidget);
       });
     }
   }

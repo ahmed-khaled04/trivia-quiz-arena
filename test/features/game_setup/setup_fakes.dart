@@ -5,6 +5,7 @@ import 'package:quiz_arena/data/models/category.dart';
 import 'package:quiz_arena/data/models/daily_challenge.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/gameplay_prefs.dart';
+import 'package:quiz_arena/data/models/settings_preferences.dart';
 import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/models/question_pack.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
@@ -130,12 +131,35 @@ class FakeGameViewModel extends ChangeNotifier implements GameViewModel {
 class FakeSettingsRepository implements SettingsRepository {
   GameplayPrefs gameplayPrefs = const GameplayPrefs();
   ThemeMode themeMode = ThemeMode.system;
+  SettingsLanguage language = SettingsLanguage.english;
+  Set<NotificationPreference> notificationPrefs = {};
+  bool onboardingSeen = true;
 
   @override
   ThemeMode loadThemeMode() => themeMode;
 
   @override
   Future<void> saveThemeMode(ThemeMode mode) async => themeMode = mode;
+
+  @override
+  SettingsLanguage loadLanguage() => language;
+
+  @override
+  Future<void> saveLanguage(SettingsLanguage value) async => language = value;
+
+  @override
+  Set<NotificationPreference> loadNotificationPrefs() => notificationPrefs;
+
+  @override
+  Future<void> saveNotificationPrefs(
+    Set<NotificationPreference> enabled,
+  ) async => notificationPrefs = enabled;
+
+  @override
+  bool hasSeenOnboarding() => onboardingSeen;
+
+  @override
+  Future<void> markOnboardingSeen() async => onboardingSeen = true;
 
   @override
   GameplayPrefs loadGameplayPrefs() => gameplayPrefs;

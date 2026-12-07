@@ -8,10 +8,11 @@ import '../view_models/game_view_model.dart';
 /// Close button, "Question 3 of 10" with a progress bar, in pass-and-play
 /// the current player's name, and a pause / resume button.
 class GameTopBar extends StatelessWidget {
-  const GameTopBar({super.key, required this.onClose});
+  const GameTopBar({super.key, required this.onClose, this.trailing});
 
   /// Called by the close (X) button; should confirm before quitting.
   final VoidCallback onClose;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +92,7 @@ class GameTopBar extends StatelessWidget {
               isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
             ),
           ),
+          ?trailing,
         ],
       ),
     );

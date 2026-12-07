@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/widgets/voice_command_button.dart';
 import '../../game/view_models/game_view_model.dart';
 import '../view_models/results_view_model.dart';
 import '../widgets/answer_review_sliver.dart';
@@ -99,6 +100,7 @@ class _ResultsViewState extends State<ResultsView> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Results'),
+          actions: const [VoiceCommandButton()],
           automaticallyImplyLeading: false,
         ),
         body: SafeArea(
