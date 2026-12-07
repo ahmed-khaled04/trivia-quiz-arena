@@ -7,15 +7,28 @@ import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/tinted_icon_badge.dart';
 import '../../auth/view_models/auth_view_model.dart';
+import '../view_models/onboarding_view_model.dart';
 
-class OnboardingView extends StatefulWidget {
+class OnboardingView extends StatelessWidget {
   const OnboardingView({super.key});
 
   @override
-  State<OnboardingView> createState() => _OnboardingViewState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) => OnboardingViewModel(context.read()),
+      child: const _OnboardingScreen(),
+    );
+  }
 }
 
-class _OnboardingViewState extends State<OnboardingView> {
+class _OnboardingScreen extends StatefulWidget {
+  const _OnboardingScreen();
+
+  @override
+  State<_OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<_OnboardingScreen> {
   static const _slides = [
     _OnboardingSlide(
       icon: Icons.person_rounded,
@@ -43,7 +56,10 @@ class _OnboardingViewState extends State<OnboardingView> {
     super.dispose();
   }
 
-  void _finish() {
+  Future<void> _finish() async {
+    final saved = await context.read<OnboardingViewModel>().complete();
+    if (!mounted || !saved) return;
+
     final signedIn = context.read<AuthViewModel>().isSignedIn;
     context.go(signedIn ? AppRoutes.home : AppRoutes.login);
   }
@@ -53,6 +69,14 @@ class _OnboardingViewState extends State<OnboardingView> {
     final spacing = context.spacing;
     final colors = context.colors;
     final isLast = _page == _slides.length - 1;
+    final viewModel = context.watch<OnboardingViewModel>();
+    final canComplete = viewModel.canComplete;
+    final VoidCallback onPrimaryPressed = isLast
+        ? _finish
+        : () => _controller.nextPage(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
 
     return Scaffold(
       body: SafeArea(
@@ -109,23 +133,29 @@ class _OnboardingViewState extends State<OnboardingView> {
                         ),
                       ),
                       SizedBox(height: spacing.md),
+                      if (viewModel.hasSaveError) ...[
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            "Couldn't save onboarding. Try again.",
+                            textAlign: TextAlign.center,
+                            style: context.textTheme.bodySmall?.copyWith(
+                              color: colors.error,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: spacing.sm),
+                      ],
                       Row(
                         children: [
                           TextButton(
-                            onPressed: _finish,
+                            onPressed: canComplete ? _finish : null,
                             child: const Text('Skip'),
                           ),
                           SizedBox(width: spacing.md),
                           Expanded(
                             child: FilledButton(
-                              onPressed: isLast
-                                  ? _finish
-                                  : () => _controller.nextPage(
-                                      duration: const Duration(
-                                        milliseconds: 250,
-                                      ),
-                                      curve: Curves.easeOut,
-                                    ),
+                              onPressed: canComplete ? onPrimaryPressed : null,
                               child: Text(
                                 isLast ? 'Get Started' : 'Next',
                                 textAlign: TextAlign.center,

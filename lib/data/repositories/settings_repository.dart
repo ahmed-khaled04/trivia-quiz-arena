@@ -17,16 +17,23 @@ abstract interface class SettingsRepository {
   Set<NotificationPreference> loadNotificationPrefs();
 
   Future<void> saveNotificationPrefs(Set<NotificationPreference> enabled);
+
+  bool hasSeenOnboarding();
+
+  Future<void> markOnboardingSeen();
 }
 
 class SharedPrefsSettingsRepository implements SettingsRepository {
-  SharedPrefsSettingsRepository(this._prefs);
+  SharedPrefsSettingsRepository(this._prefs)
+    : _onboardingSeen = _prefs.get(_onboardingSeenKey) == true;
 
   static const _themeModeKey = 'theme_mode';
   static const _languageKey = 'settings_language';
   static const _notificationPrefsKey = 'settings_notifications';
+  static const _onboardingSeenKey = 'onboarding_seen';
 
   final SharedPreferences _prefs;
+  bool _onboardingSeen;
 
   @override
   ThemeMode loadThemeMode() {
@@ -77,5 +84,18 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
     if (!await _prefs.setStringList(_notificationPrefsKey, values)) {
       throw StateError('Could not save notification preferences.');
     }
+  }
+
+  @override
+  bool hasSeenOnboarding() => _onboardingSeen;
+
+  @override
+  Future<void> markOnboardingSeen() async {
+    if (_onboardingSeen) return;
+    if (!await _prefs.setBool(_onboardingSeenKey, true)) {
+      throw StateError('Could not save onboarding completion.');
+    }
+    // SharedPreferences updates its cache before the platform confirms the save.
+    _onboardingSeen = true;
   }
 }
