@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/game/game_config.dart';
+import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/widgets/tinted_icon_badge.dart';
 import '../../../data/models/answer_record.dart';
+import '../../../data/models/game_mode.dart';
+import '../../game/view_models/game_view_model.dart';
 import '../widgets/answer_review_tile.dart';
 
 /// Only the questions the player got wrong or ran out of time on, each with
@@ -19,6 +24,45 @@ class MistakesReviewView extends StatelessWidget {
   static bool isMistake(AnswerRecord record) =>
       !record.isCorrect && !record.skipped;
 
+  /// Starts a solo practice game with only the missed questions, using the
+  /// finished game's category, difficulty and timer, then opens it.
+  Future<void> _retry(
+    BuildContext context,
+    List<AnswerRecord> mistakes,
+  ) async {
+    final game = context.read<GameViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final config = game.config;
+    if (config == null) return;
+
+    final retryConfig = GameConfig(
+      mode: GameMode.solo,
+      categoryId: config.categoryId,
+      categoryName: config.categoryName,
+      difficulty: config.difficulty,
+      // Only has to be valid: the game plays the questions it is given.
+      questionCount: config.questionCount,
+      rules: config.rules,
+      showCorrectAnswer: config.showCorrectAnswer,
+      vibrateOnAnswer: config.vibrateOnAnswer,
+    );
+    final ok = await game.startWithQuestions(retryConfig, [
+      for (final m in mistakes) m.question,
+    ]);
+    if (ok) {
+      router.go(AppRoutes.game);
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            game.errorMessage ?? "Couldn't start the game. Please try again.",
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final answers = this.answers ?? const <AnswerRecord>[];
@@ -28,9 +72,27 @@ class MistakesReviewView extends StatelessWidget {
         if (isMistake(answers[i])) (number: i + 1, record: answers[i]),
     ];
     final spacing = context.spacing;
+    // Retry needs the finished game's settings.
+    final canRetry =
+        mistakes.isNotEmpty && context.read<GameViewModel>().config != null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mistakes review')),
+      bottomNavigationBar: canRetry
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.all(spacing.md),
+                child: FilledButton.icon(
+                  onPressed: () => _retry(context, [
+                    for (final m in mistakes) m.record,
+                  ]),
+                  icon: const Icon(Icons.replay_rounded),
+                  label: Text('Retry these (${mistakes.length})'),
+                ),
+              ),
+            )
+          : null,
       body: mistakes.isEmpty
           ? _NoMistakes(onBack: () => context.pop())
           : Align(
