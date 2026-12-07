@@ -122,6 +122,52 @@ void main() {
     expect(repository.loads, 1);
   });
 
+  group('wide layout', () {
+    final tenPlayers = _board([
+      for (var i = 10; i > 0; i--) i * 100,
+    ], currentAt: 3);
+
+    testWidgets('tablet shows the podium left of the list', (tester) async {
+      final repository = _FakeLeaderboardRepository()..global = tenPlayers;
+      setWindowSize(tester, const Size(1024, 768));
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VerticalDivider), findsWidgets);
+      final podium = tester.getRect(find.byType(Podium));
+      final firstTile = tester.getRect(find.byType(LeaderboardTile).first);
+      expect(podium.right, lessThanOrEqualTo(firstTile.left));
+      // Side by side: the first tile starts near the top, not below the
+      // podium.
+      expect(firstTile.top, lessThan(podium.bottom));
+    });
+
+    testWidgets('says so when only the top 3 are ranked', (tester) async {
+      setWindowSize(tester, const Size(1024, 768));
+      await tester.pumpWidget(_app(_FakeLeaderboardRepository()));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LeaderboardTile), findsNothing);
+      expect(
+        find.text('Only the top 3 are on the board so far.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('fits a short landscape phone without overflow', (
+      tester,
+    ) async {
+      final repository = _FakeLeaderboardRepository()..global = tenPlayers;
+      setWindowSize(tester, const Size(780, 360));
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Podium), findsOneWidget);
+      expect(find.byType(LeaderboardTile), findsWidgets);
+    });
+  });
+
   testWidgets('shows an error with a retry button that reloads', (
     tester,
   ) async {

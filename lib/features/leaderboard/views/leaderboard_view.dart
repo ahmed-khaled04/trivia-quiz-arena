@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/theme_context.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../data/models/leaderboard_entry.dart';
 import '../view_models/leaderboard_view_model.dart';
 import '../widgets/leaderboard_tile.dart';
@@ -62,8 +63,9 @@ class _LeaderboardScreen extends StatelessWidget {
   }
 }
 
-/// The selected ranking as a pull-to-refresh list: the top 3 on a podium,
-/// the player's own rank, then everyone else.
+/// The selected ranking: the top 3 on a podium, the player's own rank, then
+/// everyone else. One list on phones; podium and list side by side on
+/// tablets and in landscape.
 class _RankingList extends StatelessWidget {
   const _RankingList({
     required this.entries,
@@ -104,30 +106,76 @@ class _RankingList extends StatelessWidget {
     // The top 3 are on the podium; the list starts at 4th place.
     final rest = entries.skip(3).toList();
 
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView.builder(
-        padding: EdgeInsets.all(spacing.md),
-        // Two rows on top: the podium and "Your rank".
-        itemCount: rest.length + 2,
-        itemBuilder: (context, index) {
-          if (index == 0) return Podium(entries: entries);
-          if (index == 1) {
-            return Padding(
-              padding: EdgeInsets.symmetric(vertical: spacing.md),
-              child: Text(
-                rank == null
-                    ? "You're not on this board yet."
-                    : 'Your rank: #$rank',
-                style: textTheme.titleMedium,
+    final yourRank = Padding(
+      padding: EdgeInsets.symmetric(vertical: spacing.md),
+      child: Text(
+        rank == null ? "You're not on this board yet." : 'Your rank: #$rank',
+        style: textTheme.titleMedium,
+      ),
+    );
+
+    Widget tile(LeaderboardEntry entry) => Padding(
+      padding: EdgeInsets.only(bottom: spacing.sm),
+      child: LeaderboardTile(entry: entry),
+    );
+
+    return ResponsiveLayout(
+      // Phone: one list with the podium and "Your rank" as its first rows.
+      phone: (context) => RefreshIndicator(
+        onRefresh: onRefresh,
+        child: ListView.builder(
+          padding: EdgeInsets.all(spacing.md),
+          itemCount: rest.length + 2,
+          itemBuilder: (context, index) => switch (index) {
+            0 => Podium(entries: entries),
+            1 => yourRank,
+            _ => tile(rest[index - 2]),
+          },
+        ),
+      ),
+      // Tablet / landscape: podium on the left, the rest on the right. Each
+      // side scrolls on its own, so the podium stays in view.
+      wide: (context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 2,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(spacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Podium(entries: entries),
+                  yourRank,
+                ],
               ),
-            );
-          }
-          return Padding(
-            padding: EdgeInsets.only(bottom: spacing.sm),
-            child: LeaderboardTile(entry: rest[index - 2]),
-          );
-        },
+            ),
+          ),
+          const VerticalDivider(),
+          Expanded(
+            flex: 3,
+            child: RefreshIndicator(
+              onRefresh: onRefresh,
+              child: rest.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.all(spacing.lg),
+                      children: [
+                        Text(
+                          'Only the top 3 are on the board so far.',
+                          textAlign: TextAlign.center,
+                          style: textTheme.bodyLarge,
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      padding: EdgeInsets.all(spacing.md),
+                      itemCount: rest.length,
+                      itemBuilder: (context, index) => tile(rest[index]),
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }
