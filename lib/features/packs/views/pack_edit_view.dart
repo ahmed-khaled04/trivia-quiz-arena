@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/game/game_config.dart';
 import '../../../core/theme/theme_context.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/utils/validators.dart';
 import '../view_models/pack_editor_view_model.dart';
 import '../widgets/empty_packs_view.dart';
@@ -117,78 +118,102 @@ class _PackEditViewState extends State<PackEditView> {
     final spacing = context.spacing;
     final textTheme = context.textTheme;
     final questions = vm.questions;
+    // Extra bottom padding keeps the last button above the system bar.
+    final padding = EdgeInsets.fromLTRB(
+      spacing.md,
+      spacing.md,
+      spacing.md,
+      spacing.md + MediaQuery.paddingOf(context).bottom,
+    );
 
-    return Form(
-      key: _formKey,
-      child: ListView(
-        // Extra bottom padding keeps the last button above the system bar.
-        padding: EdgeInsets.fromLTRB(
-          spacing.md,
-          spacing.md,
-          spacing.md,
-          spacing.md + MediaQuery.paddingOf(context).bottom,
+    final details = [
+      TextFormField(
+        controller: _titleController,
+        textInputAction: TextInputAction.next,
+        maxLength: _maxTitleLength,
+        validator: (value) => Validators.required(value, fieldName: 'Title'),
+        decoration: const InputDecoration(
+          hintText: 'Pack title',
+          prefixIcon: Icon(Icons.title_rounded),
         ),
-        children: [
-          TextFormField(
-            controller: _titleController,
-            textInputAction: TextInputAction.next,
-            maxLength: _maxTitleLength,
-            validator: (value) =>
-                Validators.required(value, fieldName: 'Title'),
-            decoration: const InputDecoration(
-              hintText: 'Pack title',
-              prefixIcon: Icon(Icons.title_rounded),
-            ),
-          ),
-          SizedBox(height: spacing.sm),
-          TextFormField(
-            controller: _descriptionController,
-            maxLength: _maxDescriptionLength,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: 'Description (optional)',
-              prefixIcon: Icon(Icons.notes_rounded),
-            ),
-          ),
-          SizedBox(height: spacing.lg),
-          Text('Questions (${questions.length})', style: textTheme.titleLarge),
-          SizedBox(height: spacing.xs),
-          Text(
-            'A pack needs at least ${GameConfig.minQuestions} questions '
-            'to be played.',
-            style: textTheme.bodySmall?.copyWith(
+      ),
+      SizedBox(height: spacing.sm),
+      TextFormField(
+        controller: _descriptionController,
+        maxLength: _maxDescriptionLength,
+        maxLines: 2,
+        decoration: const InputDecoration(
+          hintText: 'Description (optional)',
+          prefixIcon: Icon(Icons.notes_rounded),
+        ),
+      ),
+    ];
+
+    final questionList = [
+      Text('Questions (${questions.length})', style: textTheme.titleLarge),
+      SizedBox(height: spacing.xs),
+      Text(
+        'A pack needs at least ${GameConfig.minQuestions} questions '
+        'to be played.',
+        style: textTheme.bodySmall?.copyWith(
+          color: context.colors.onSurfaceVariant,
+        ),
+      ),
+      SizedBox(height: spacing.smMd),
+      if (questions.isEmpty)
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: spacing.lg),
+          child: Text(
+            'No questions yet.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(
               color: context.colors.onSurfaceVariant,
             ),
           ),
-          SizedBox(height: spacing.smMd),
-          if (questions.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: spacing.lg),
-              child: Text(
-                'No questions yet.',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                ),
-              ),
-            ),
-          for (var i = 0; i < questions.length; i++) ...[
-            PackQuestionTile(
-              number: i + 1,
-              question: questions[i],
-              onTap: () => _editQuestion(vm, i),
-              onDelete: () => vm.removeQuestion(i),
-            ),
-            SizedBox(height: spacing.sm),
-          ],
-          SizedBox(height: spacing.sm),
-          FilledButton.tonalIcon(
-            onPressed: () => _addQuestion(vm),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add question'),
-          ),
-        ],
+        ),
+      for (var i = 0; i < questions.length; i++) ...[
+        PackQuestionTile(
+          number: i + 1,
+          question: questions[i],
+          onTap: () => _editQuestion(vm, i),
+          onDelete: () => vm.removeQuestion(i),
+        ),
+        SizedBox(height: spacing.sm),
+      ],
+      SizedBox(height: spacing.sm),
+      FilledButton.tonalIcon(
+        onPressed: () => _addQuestion(vm),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add question'),
       ),
+    ];
+
+    return Form(
+      key: _formKey,
+      // Wide: pack details on the left, questions on the right.
+      child: context.isWideLayout
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: ListView(padding: padding, children: details),
+                ),
+                const VerticalDivider(),
+                Expanded(
+                  flex: 3,
+                  child: ListView(padding: padding, children: questionList),
+                ),
+              ],
+            )
+          : ListView(
+              padding: padding,
+              children: [
+                ...details,
+                SizedBox(height: spacing.lg),
+                ...questionList,
+              ],
+            ),
     );
   }
 

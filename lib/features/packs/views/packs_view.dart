@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../data/models/question_pack.dart';
 import '../view_models/packs_view_model.dart';
 import '../widgets/empty_packs_view.dart';
+import '../widgets/pack_details_panel.dart';
 import '../widgets/pack_list_tile.dart';
 
 /// Packs tab: the player's own packs and the packs other players shared,
@@ -97,11 +99,16 @@ class _PacksScreen extends StatelessWidget {
         onAction: vm.load,
       );
     } else {
-      body = TabBarView(
+      final wide = context.isWideLayout;
+      final tabs = TabBarView(
         children: [
           _PackList(
             packs: vm.myPacks,
-            onTap: (pack) => _openEditor(context, pack.id),
+            // Wide: tapping selects the pack and shows it on the right.
+            // Phone: tapping opens the editor.
+            onTap: (pack) =>
+                wide ? vm.selectPack(pack.id) : _openEditor(context, pack.id),
+            selectedId: wide ? vm.selectedPack?.id : null,
             onShare: (pack) => _sharePack(context, pack),
             onDelete: (pack) => _deletePack(context, pack),
             empty: EmptyPacksView(
@@ -124,6 +131,23 @@ class _PacksScreen extends StatelessWidget {
           ),
         ],
       );
+
+      body = wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 2, child: tabs),
+                const VerticalDivider(),
+                Expanded(
+                  flex: 3,
+                  child: PackDetailsPanel(
+                    pack: vm.selectedPack,
+                    onEdit: (pack) => _openEditor(context, pack.id),
+                  ),
+                ),
+              ],
+            )
+          : tabs;
     }
 
     return DefaultTabController(
@@ -157,9 +181,13 @@ class _PackList extends StatelessWidget {
     required this.empty,
     this.onShare,
     this.onDelete,
+    this.selectedId,
   });
 
   final List<QuestionPack> packs;
+
+  /// Id of the highlighted pack (wide layout only).
+  final String? selectedId;
 
   /// Called with the tapped pack; null makes the tiles read-only.
   final void Function(QuestionPack pack)? onTap;
@@ -194,6 +222,7 @@ class _PackList extends StatelessWidget {
           return PackListTile(
             pack: pack,
             accent: accents[index % accents.length],
+            selected: pack.id == selectedId,
             onTap: onTap == null ? null : () => onTap!(pack),
             onShare: onShare == null ? null : () => onShare!(pack),
             onDelete: onDelete == null ? null : () => onDelete!(pack),

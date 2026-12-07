@@ -28,6 +28,22 @@ class PacksViewModel extends ChangeNotifier {
   /// Packs other players have shared.
   List<QuestionPack> get sharedPacks => _sharedPacks;
 
+  String? _selectedPackId;
+
+  /// The player's pack shown in the details panel on wide screens, or null.
+  /// Becomes null by itself when that pack is deleted.
+  QuestionPack? get selectedPack {
+    for (final pack in _myPacks) {
+      if (pack.id == _selectedPackId) return pack;
+    }
+    return null;
+  }
+
+  void selectPack(String id) {
+    _selectedPackId = id;
+    _notify();
+  }
+
   /// Loads both lists at the same time.
   Future<void> load() async {
     _isLoading = true;

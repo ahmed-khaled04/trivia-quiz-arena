@@ -15,9 +15,13 @@ class PackListTile extends StatelessWidget {
     this.onTap,
     this.onShare,
     this.onDelete,
+    this.selected = false,
   });
 
   final QuestionPack pack;
+
+  /// Highlights the tile (the pack shown in the details panel).
+  final bool selected;
 
   /// Badge colour, from `quizColors.categoryAccents`.
   final Color accent;
@@ -38,10 +42,12 @@ class PackListTile extends StatelessWidget {
     final count = pack.questions.length;
 
     return Material(
-      color: colors.surface,
+      color: selected ? colors.primaryContainer : colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(spacing.radiusLg),
-        side: BorderSide(color: colors.outlineVariant),
+        side: BorderSide(
+          color: selected ? colors.primary : colors.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

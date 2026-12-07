@@ -88,6 +88,19 @@ void main() {
     expect(vm.myPacks.firstWhere((p) => p.id == 'a').isShared, isFalse);
   });
 
+  test('selectPack picks the pack shown in the details panel', () async {
+    final vm = PacksViewModel(_FakePackRepository());
+    await vm.load();
+    expect(vm.selectedPack, isNull);
+
+    vm.selectPack('b');
+    expect(vm.selectedPack?.id, 'b');
+
+    // Deleting the selected pack clears the selection.
+    await vm.deletePack('b');
+    expect(vm.selectedPack, isNull);
+  });
+
   test('a failed delete keeps the pack and returns false', () async {
     final repository = _FakePackRepository();
     final vm = PacksViewModel(repository);

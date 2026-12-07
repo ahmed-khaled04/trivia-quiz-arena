@@ -3,21 +3,23 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../data/models/question_pack.dart';
 
-/// One question in the pack editor: its number, text and correct answer,
-/// with a delete button.
+/// One question of a pack: its number, text and correct answer, with an
+/// optional delete button.
 class PackQuestionTile extends StatelessWidget {
   const PackQuestionTile({
     super.key,
     required this.number,
     required this.question,
-    required this.onDelete,
+    this.onDelete,
     this.onTap,
   });
 
   /// 1-based position shown in the badge.
   final int number;
   final PackQuestion question;
-  final VoidCallback onDelete;
+
+  /// Removes the question; null hides the delete button (read-only list).
+  final VoidCallback? onDelete;
 
   /// Called when the tile is tapped (to edit the question); may be null.
   final VoidCallback? onTap;
@@ -82,11 +84,12 @@ class PackQuestionTile extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Remove question',
-                onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline_rounded),
-              ),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Remove question',
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
             ],
           ),
         ),
