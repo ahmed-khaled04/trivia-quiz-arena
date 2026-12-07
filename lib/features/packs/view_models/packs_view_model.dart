@@ -93,6 +93,22 @@ class PacksViewModel extends ChangeNotifier {
     }
   }
 
+  /// Copies a shared pack into the player's own packs so it can be played
+  /// offline. Returns true when it worked.
+  Future<bool> downloadPack(QuestionPack pack) async {
+    try {
+      // An empty id makes the repository save it as a new pack.
+      final copy = await _packRepository.savePack(
+        pack.copyWith(id: '', isShared: false),
+      );
+      _myPacks = [copy, ..._myPacks];
+      _notify();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }

@@ -101,6 +101,19 @@ void main() {
     expect(vm.selectedPack, isNull);
   });
 
+  test('downloadPack copies a shared pack into my packs', () async {
+    final vm = PacksViewModel(_FakePackRepository());
+    await vm.load();
+
+    final ok = await vm.downloadPack(vm.sharedPacks.first);
+
+    expect(ok, isTrue);
+    expect(vm.myPacks, hasLength(3));
+    // The copy is a new, unshared pack at the top of the list.
+    expect(vm.myPacks.first.title, 'Pack c');
+    expect(vm.myPacks.first.isShared, isFalse);
+  });
+
   test('a failed delete keeps the pack and returns false', () async {
     final repository = _FakePackRepository();
     final vm = PacksViewModel(repository);

@@ -11,7 +11,9 @@ import '../../features/game_setup/views/game_setup_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../features/leaderboard/views/leaderboard_view.dart';
 import '../../features/leaderboard/views/profile_view.dart';
+import '../../data/models/question_pack.dart';
 import '../../features/packs/views/pack_edit_view.dart';
+import '../../features/packs/views/pack_preview_view.dart';
 import '../../features/packs/views/packs_view.dart';
 import '../../features/results/views/results_view.dart';
 import '../../features/settings/views/settings_view.dart';
@@ -80,6 +82,18 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
         name: AppRoutes.packEditName,
         builder: (context, state) => PackEditView(
           packId: state.uri.queryParameters[AppRoutes.packIdParam],
+        ),
+      ),
+      // The shared pack is passed as the route's `extra`; it is lost on a
+      // web refresh, and the page then shows "Pack not available".
+      GoRoute(
+        path: AppRoutes.packPreview,
+        name: AppRoutes.packPreviewName,
+        builder: (context, state) => PackPreviewView(
+          pack: switch (state.extra) {
+            final QuestionPack pack => pack,
+            _ => null,
+          },
         ),
       ),
       GoRoute(

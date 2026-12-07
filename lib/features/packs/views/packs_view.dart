@@ -37,6 +37,30 @@ class _PacksScreen extends StatelessWidget {
     await vm.load();
   }
 
+  /// Opens the preview of a shared pack. The preview pops with true when the
+  /// player taps Download, and the pack is then copied into "My Packs".
+  Future<void> _openPreview(BuildContext context, QuestionPack pack) async {
+    final vm = context.read<PacksViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final download = await context.push<bool>(
+      AppRoutes.packPreview,
+      extra: pack,
+    );
+    if (download != true) return;
+
+    final ok = await vm.downloadPack(pack);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? '"${pack.title}" was added to My Packs.'
+              : "Couldn't download the pack.",
+        ),
+      ),
+    );
+  }
+
   Future<void> _sharePack(BuildContext context, QuestionPack pack) async {
     final vm = context.read<PacksViewModel>();
     final messenger = ScaffoldMessenger.of(context);
@@ -121,8 +145,7 @@ class _PacksScreen extends StatelessWidget {
           ),
           _PackList(
             packs: vm.sharedPacks,
-            // The pack preview page opens shared packs in a later commit.
-            onTap: null,
+            onTap: (pack) => _openPreview(context, pack),
             empty: const EmptyPacksView(
               icon: Icons.public_off_rounded,
               title: 'No shared packs',
