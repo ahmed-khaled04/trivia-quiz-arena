@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/theme_context.dart';
@@ -8,22 +9,37 @@ import '../../../data/models/app_notification.dart';
 import '../view_models/notifications_view_model.dart';
 import '../widgets/notification_tile.dart';
 
-class NotificationsView extends StatelessWidget {
-  const NotificationsView({super.key, required this.notifications});
-
-  final List<AppNotification> notifications;
+class NotificationsView extends StatefulWidget {
+  const NotificationsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => NotificationsViewModel(notifications),
-      child: const _NotificationsScreen(),
-    );
-  }
+  State<NotificationsView> createState() => _NotificationsViewState();
 }
 
-class _NotificationsScreen extends StatelessWidget {
-  const _NotificationsScreen();
+class _NotificationsViewState extends State<NotificationsView> {
+  bool _navigating = false;
+
+  void _openNotification(AppNotification notification) {
+    if (_navigating) return;
+
+    final viewModel = context.read<NotificationsViewModel>();
+    viewModel.markRead(notification.id);
+
+    final router = GoRouter.of(context);
+    final destination = viewModel.routeFor(notification);
+    if (router.configuration.findMatch(Uri.parse(destination)).isError) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This notification destination is unavailable.'),
+        ),
+      );
+      return;
+    }
+
+    _navigating = true;
+    // These destinations are tabs in the existing shell.
+    router.go(destination);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +68,7 @@ class _NotificationsScreen extends StatelessWidget {
                         key: ValueKey(notification.id),
                         notification: notification,
                         now: now,
+                        onTap: () => _openNotification(notification),
                       );
                     },
                   ),

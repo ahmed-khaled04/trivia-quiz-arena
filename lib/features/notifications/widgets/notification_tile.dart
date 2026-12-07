@@ -9,10 +9,12 @@ class NotificationTile extends StatelessWidget {
     super.key,
     required this.notification,
     required this.now,
+    this.onTap,
   });
 
   final AppNotification notification;
   final DateTime now;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -33,48 +35,58 @@ class NotificationTile extends StatelessWidget {
         ? colors.onSurfaceVariant
         : colors.onPrimaryContainer;
 
-    return Semantics(
-      container: true,
-      label: isRead ? 'Read notification' : 'Unread notification',
-      child: Card(
-        color: isRead ? null : colors.primaryContainer,
-        child: Padding(
-          padding: EdgeInsets.all(spacing.md),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TintedIconBadge(
-                icon: icon,
-                color: isRead ? colors.primary : colors.onPrimaryContainer,
+    return MergeSemantics(
+      child: Semantics(
+        button: onTap != null,
+        label: isRead ? 'Read notification' : 'Unread notification',
+        child: Card(
+          color: isRead ? null : colors.primaryContainer,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.all(spacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TintedIconBadge(
+                    icon: icon,
+                    color: isRead ? colors.primary : colors.onPrimaryContainer,
+                  ),
+                  SizedBox(width: spacing.smMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          notification.title,
+                          style: textTheme.titleMedium?.copyWith(
+                            color: titleColor,
+                            fontWeight: isRead
+                                ? FontWeight.w500
+                                : FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: spacing.xs),
+                        Text(
+                          notification.body,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: detailColor,
+                          ),
+                        ),
+                        SizedBox(height: spacing.sm),
+                        Text(
+                          _relativeTime(now.difference(notification.timestamp)),
+                          style: textTheme.labelMedium?.copyWith(
+                            color: detailColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(width: spacing.smMd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      notification.title,
-                      style: textTheme.titleMedium?.copyWith(
-                        color: titleColor,
-                        fontWeight: isRead ? FontWeight.w500 : FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: spacing.xs),
-                    Text(
-                      notification.body,
-                      style: textTheme.bodyMedium?.copyWith(color: detailColor),
-                    ),
-                    SizedBox(height: spacing.sm),
-                    Text(
-                      _relativeTime(now.difference(notification.timestamp)),
-                      style: textTheme.labelMedium?.copyWith(
-                        color: detailColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

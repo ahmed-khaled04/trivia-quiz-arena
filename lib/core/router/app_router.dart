@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 
-import '../../data/mock/mock_data.dart';
 import '../../data/models/game_mode.dart';
 import '../game/game_config.dart';
 import '../../features/auth/views/forgot_password_view.dart';
@@ -112,8 +111,7 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
       GoRoute(
         path: AppRoutes.notifications,
         name: AppRoutes.notificationsName,
-        builder: (context, state) =>
-            NotificationsView(notifications: MockData.notifications),
+        builder: (context, state) => const NotificationsView(),
       ),
 
       // Main shell: one branch (own navigation stack) per tab.
