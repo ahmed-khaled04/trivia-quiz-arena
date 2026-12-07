@@ -5,18 +5,22 @@ import 'package:provider/provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../view_models/profile_view_model.dart';
+import '../widgets/accuracy_chart.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_stats_row.dart';
 
-/// Profile tab: the player's nickname and lifetime stats, with a link to
-/// Settings.
+/// Profile tab: the player's nickname, lifetime stats and accuracy per
+/// category, with a link to Settings.
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (context) => ProfileViewModel(context.read())..load(),
+      create: (context) => ProfileViewModel(
+        authRepository: context.read(),
+        statsRepository: context.read(),
+      )..load(),
       child: const _ProfileScreen(),
     );
   }
@@ -41,16 +45,103 @@ class _ProfileScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.all(spacing.md),
+      body: RefreshIndicator(
+        onRefresh: vm.load,
+        child: ListView(
+          // Pull-to-refresh must work even when the content is short.
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.all(spacing.md),
+          children: [
+            ProfileHeader(nickname: vm.nickname, isGuest: vm.isGuest),
+            SizedBox(height: spacing.lg),
+            ProfileStatsRow(
+              gamesPlayed: vm.gamesPlayed,
+              totalScore: vm.totalScore,
+              accuracyPercent: vm.accuracyPercent,
+              bestStreakDays: vm.bestStreakDays,
+            ),
+            SizedBox(height: spacing.lg),
+            _Section(title: 'Accuracy by category', child: _accuracy(vm)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The chart, or its loading / error state before the first load.
+  Widget _accuracy(ProfileViewModel vm) {
+    if (vm.hasData) return AccuracyChart(categories: vm.categoryAccuracy);
+    final error = vm.errorMessage;
+    if (error != null && !vm.isLoading) {
+      return _SectionError(message: error, onRetry: vm.load);
+    }
+    return const _SectionLoading();
+  }
+}
+
+/// A titled block of the Profile page.
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.spacing;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: context.textTheme.titleMedium),
+        ),
+        SizedBox(height: spacing.smMd),
+        child,
+      ],
+    );
+  }
+}
+
+class _SectionLoading extends StatelessWidget {
+  const _SectionLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.all(context.spacing.lg),
+      child: const Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+class _SectionError extends StatelessWidget {
+  const _SectionError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.spacing;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: spacing.md),
+      child: Column(
         children: [
-          ProfileHeader(nickname: vm.nickname, isGuest: vm.isGuest),
-          SizedBox(height: spacing.lg),
-          ProfileStatsRow(
-            gamesPlayed: vm.gamesPlayed,
-            totalScore: vm.totalScore,
-            accuracyPercent: vm.accuracyPercent,
-            bestStreakDays: vm.bestStreakDays,
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: context.textTheme.bodyMedium?.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
+          ),
+          SizedBox(height: spacing.sm),
+          TextButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Try again'),
           ),
         ],
       ),

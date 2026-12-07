@@ -1,9 +1,17 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:quiz_arena/core/router/app_router.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
+import 'package:quiz_arena/core/theme/app_theme.dart';
+import 'package:quiz_arena/data/models/category_accuracy.dart';
+import 'package:quiz_arena/data/models/match_result.dart';
 import 'package:quiz_arena/data/models/player.dart';
+import 'package:quiz_arena/data/repositories/auth_repository.dart';
+import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
+import 'package:quiz_arena/features/leaderboard/widgets/accuracy_chart.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
 
 import '../../helpers/fake_auth_repository.dart';
@@ -18,6 +26,48 @@ const _player = Player(
   totalAnswers: 400,
   bestStreakDays: 12,
 );
+
+/// Answers instantly; throws while [fail] is set and counts the loads.
+class _FakeStatsRepository implements PlayerStatsRepository {
+  bool fail = false;
+  int loads = 0;
+
+  @override
+  Future<List<CategoryAccuracy>> getCategoryAccuracy() async {
+    loads++;
+    if (fail) throw Exception('offline');
+    return const [
+      CategoryAccuracy(categoryName: 'History', correct: 30, total: 50),
+    ];
+  }
+
+  @override
+  Future<List<MatchResult>> getMatchHistory() async => const [];
+
+  @override
+  Future<void> saveMatch(MatchResult result) async {}
+}
+
+/// Just the Profile tab in the app shell, with [stats] as the stats source.
+Future<void> _openWithStats(
+  WidgetTester tester,
+  PlayerStatsRepository stats,
+) async {
+  final router = createAppRouter(initialLocation: AppRoutes.profile);
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<AuthRepository>.value(
+          value: FakeAuthRepository(initialPlayer: _player),
+        ),
+        Provider<PlayerStatsRepository>.value(value: stats),
+      ],
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 /// The full app opened on the Profile tab with [player] signed in.
 Future<void> _openProfile(WidgetTester tester, Player player) async {
@@ -73,5 +123,37 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('QuizNinja'), findsOneWidget);
+  });
+
+  testWidgets('shows accuracy per category from the stats repository', (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(390, 844));
+    await _openProfile(tester, _player);
+
+    await tester.scrollUntilVisible(find.byType(BarChart), 200);
+    expect(find.byType(AccuracyChart), findsOneWidget);
+    // From the mock repository: 52 / 64 correct in Science & Nature.
+    await tester.scrollUntilVisible(find.text('Science & Nature'), 200);
+    expect(find.text('81%'), findsOneWidget);
+  });
+
+  testWidgets('a failed stats load can be retried', (tester) async {
+    setWindowSize(tester, const Size(390, 844));
+    final stats = _FakeStatsRepository()..fail = true;
+    await _openWithStats(tester, stats);
+
+    // The player's own stats still show; only the chart failed.
+    expect(find.text('QuizNinja'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Try again'), 200);
+    expect(find.byType(BarChart), findsNothing);
+
+    stats.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(stats.loads, 2);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.byType(BarChart), findsOneWidget);
   });
 }
