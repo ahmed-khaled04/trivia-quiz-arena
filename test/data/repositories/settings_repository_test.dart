@@ -16,6 +16,7 @@ void main() {
     expect(repository.loadLanguage(), SettingsLanguage.english);
     expect(repository.loadNotificationPrefs(), isEmpty);
     expect(repository.loadThemeMode(), ThemeMode.dark);
+    expect(repository.hasSeenOnboarding(), isFalse);
   });
 
   test(
@@ -76,4 +77,51 @@ void main() {
       expect(reopened.loadLanguage(), SettingsLanguage.arabic);
     },
   );
+
+  test('persists completion and ignores an invalid onboarding value', () async {
+    SharedPreferences.setMockInitialValues({'onboarding_seen': 'true'});
+    final prefs = await SharedPreferences.getInstance();
+    final repository = SharedPrefsSettingsRepository(prefs);
+    expect(repository.hasSeenOnboarding(), isFalse);
+
+    await repository.markOnboardingSeen();
+    expect(repository.hasSeenOnboarding(), isTrue);
+
+    await prefs.reload();
+    expect(SharedPrefsSettingsRepository(prefs).hasSeenOnboarding(), isTrue);
+  });
+
+  test(
+    'a rejected write leaves completion unseen and can be retried',
+    () async {
+      final prefs = _OnboardingPreferences();
+      final repository = SharedPrefsSettingsRepository(prefs);
+
+      await expectLater(repository.markOnboardingSeen(), throwsStateError);
+      expect(repository.hasSeenOnboarding(), isFalse);
+
+      prefs.acceptsWrites = true;
+      await repository.markOnboardingSeen();
+      await repository.markOnboardingSeen();
+      expect(repository.hasSeenOnboarding(), isTrue);
+      expect(prefs.writes, 2);
+    },
+  );
+}
+
+class _OnboardingPreferences extends Fake implements SharedPreferences {
+  bool acceptsWrites = false;
+  int writes = 0;
+  Object? _cached;
+
+  @override
+  Object? get(String key) => _cached;
+
+  @override
+  Future<bool> setBool(String key, bool value) async {
+    // The plugin updates its cache even when the platform rejects the write.
+    _cached = value;
+    writes++;
+    return acceptsWrites;
+  }
 }
