@@ -21,4 +21,13 @@ class AppNotification {
   final String body;
   final DateTime timestamp;
   final bool isRead;
+
+  AppNotification copyWith({bool? isRead}) => AppNotification(
+    id: id,
+    type: type,
+    title: title,
+    body: body,
+    timestamp: timestamp,
+    isRead: isRead ?? this.isRead,
+  );
 }

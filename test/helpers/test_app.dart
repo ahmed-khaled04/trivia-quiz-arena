@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:quiz_arena/app.dart';
 import 'package:quiz_arena/data/mock/mock_auth_repository.dart';
 import 'package:quiz_arena/data/mock/mock_challenge_repository.dart';
+import 'package:quiz_arena/data/mock/mock_data.dart';
 import 'package:quiz_arena/data/mock/mock_leaderboard_repository.dart';
 import 'package:quiz_arena/data/mock/mock_pack_repository.dart';
 import 'package:quiz_arena/data/mock/mock_player_stats_repository.dart';
@@ -18,6 +19,7 @@ import 'package:quiz_arena/data/repositories/quiz_repository.dart';
 import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/auth/view_models/auth_view_model.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
+import 'package:quiz_arena/features/notifications/view_models/notifications_view_model.dart';
 import 'package:quiz_arena/features/settings/view_models/settings_view_model.dart';
 import 'package:quiz_arena/features/settings/view_models/theme_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,6 +59,9 @@ Widget buildTestApp(
       ),
       ChangeNotifierProvider(create: (_) => ThemeViewModel(settings)),
       ChangeNotifierProvider(create: (_) => SettingsViewModel(settings)),
+      ChangeNotifierProvider(
+        create: (_) => NotificationsViewModel(MockData.notifications),
+      ),
       ChangeNotifierProvider(
         create: (ctx) => (createAuthViewModel ?? AuthViewModel.new)(
           ctx.read<AuthRepository>(),

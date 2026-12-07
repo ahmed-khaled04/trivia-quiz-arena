@@ -150,12 +150,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NotificationsView), findsOneWidget);
 
-    final unread = find.text('New friend challenge');
-    expect(unread, findsOneWidget);
-    await tester.tap(unread);
-    await tester.pumpAndSettle();
-    expect(find.byType(NotificationsView), findsOneWidget);
-    expect(find.bySemanticsLabel('Unread notification'), findsNWidgets(2));
+    expect(find.text('New friend challenge'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Unread notification\b')),
+      findsNWidgets(2),
+    );
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();

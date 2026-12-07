@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:quiz_arena/core/router/app_router.dart';
+import 'package:quiz_arena/core/router/app_routes.dart';
+import 'package:quiz_arena/core/router/app_shell.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
 import 'package:quiz_arena/data/mock/mock_data.dart';
 import 'package:quiz_arena/data/models/app_notification.dart';
+import 'package:quiz_arena/features/home/views/home_view.dart';
+import 'package:quiz_arena/features/leaderboard/views/leaderboard_view.dart';
+import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
+import 'package:quiz_arena/features/notifications/view_models/notifications_view_model.dart';
 import 'package:quiz_arena/features/notifications/views/notifications_view.dart';
 import 'package:quiz_arena/features/notifications/widgets/notification_tile.dart';
 
@@ -36,8 +45,127 @@ void main() {
     ]) {
       expect(find.byIcon(icon), findsOneWidget);
     }
-    expect(find.bySemanticsLabel('Unread notification'), findsNWidgets(2));
-    expect(find.bySemanticsLabel('Read notification'), findsNWidgets(2));
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Unread notification\b')),
+      findsNWidgets(2),
+    );
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Read notification\b')),
+      findsNWidgets(2),
+    );
+  });
+
+  for (final (index, route, screen) in [
+    (0, AppRoutes.profile, ProfileView),
+    (1, AppRoutes.leaderboard, LeaderboardView),
+    (2, AppRoutes.home, HomeView),
+    (3, AppRoutes.home, HomeView),
+  ]) {
+    testWidgets(
+      'notification $index opens $route and its read state survives',
+      (tester) async {
+        setWindowSize(tester, const Size(390, 844));
+        final router = createAppRouter(initialLocation: AppRoutes.home);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          buildTestApp(await testSettingsRepository(), router: router),
+        );
+        await tester.pumpAndSettle();
+
+        final bell = find.byTooltip('Notifications');
+        final notification = MockData.notifications[index];
+        final tile = find.byKey(ValueKey(notification.id));
+        await tester.tap(bell);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<NotificationTile>(tile).notification.isRead,
+          notification.isRead,
+        );
+
+        await tester.tap(tile.hitTestable());
+        await tester.tap(tile.hitTestable());
+        await tester.pumpAndSettle();
+
+        expect(router.routeInformationProvider.value.uri.path, route);
+        expect(find.byType(screen), findsOneWidget);
+        expect(find.byType(AppShell), findsOneWidget);
+        expect(find.byType(NotificationsView), findsNothing);
+        expect(router.canPop(), isFalse);
+
+        if (route != AppRoutes.home) {
+          await tester.tap(
+            find.descendant(
+              of: find.byType(NavigationBar),
+              matching: find.text('Home'),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await tester.tap(bell);
+        await tester.pumpAndSettle();
+        for (final original in MockData.notifications) {
+          final row = tester.widget<NotificationTile>(
+            find.byKey(ValueKey(original.id)),
+          );
+          expect(
+            row.notification.isRead,
+            original.isRead || original.id == notification.id,
+          );
+        }
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(NotificationsView), findsNothing);
+        expect(find.byType(HomeView), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('a missing destination leaves the notification list usable', (
+    tester,
+  ) async {
+    final viewModel = NotificationsViewModel(MockData.notifications);
+    addTearDown(viewModel.dispose);
+    final router = GoRouter(
+      initialLocation: AppRoutes.notifications,
+      routes: [
+        GoRoute(
+          path: AppRoutes.notifications,
+          builder: (_, _) => const NotificationsView(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: viewModel,
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final id = MockData.notifications.first.id;
+    final row = find.byKey(ValueKey(id));
+    expect(tester.widget<NotificationTile>(row).notification.isRead, isFalse);
+    await tester.tap(row.hitTestable());
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<NotificationTile>(row).notification.isRead, isTrue);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Unread notification\b')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('This notification destination is unavailable.'),
+      findsOneWidget,
+    );
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      AppRoutes.notifications,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -157,11 +285,14 @@ Future<void> _pumpNotifications(
   ThemeMode mode = ThemeMode.light,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: mode,
-      home: NotificationsView(notifications: notifications),
+    ChangeNotifierProvider(
+      create: (_) => NotificationsViewModel(notifications),
+      child: MaterialApp(
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: mode,
+        home: const NotificationsView(),
+      ),
     ),
   );
   await tester.pumpAndSettle();
