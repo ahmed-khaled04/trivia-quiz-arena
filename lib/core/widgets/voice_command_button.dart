@@ -13,6 +13,7 @@ class VoiceCommandButton extends StatelessWidget {
       icon: const Icon(Icons.mic_none_rounded),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,

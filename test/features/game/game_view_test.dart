@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:quiz_arena/core/game/game_config.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
+import 'package:quiz_arena/core/widgets/voice_command_button.dart';
 import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 import 'package:quiz_arena/features/game/views/game_view.dart';
@@ -177,6 +178,67 @@ void main() {
 
     await tester.pump(const Duration(seconds: 2));
     expect(secondsShown(tester), '15');
+    await cleanUp(tester, vm);
+  });
+
+  testWidgets('voice sheet preserves a running or paused question', (
+    tester,
+  ) async {
+    final vm = await pumpGame(tester, size: const Size(640, 360));
+    await tapAnswer(tester, vm, correct: true);
+    await tapVisible(tester, find.text('Next'));
+
+    final question = vm.currentQuestion;
+    final score = vm.currentScore;
+    expect(score, greaterThan(0));
+    expect(vm.questionNumber, 2);
+
+    final mic = find.byType(VoiceCommandButton);
+    final listening = find.text('Listening…');
+    await tester.tap(mic);
+    await settle(tester);
+    expect(listening, findsOneWidget);
+
+    const elapsed = Duration(seconds: 2);
+    final runningTime = vm.timeLeft;
+    await tester.pump(elapsed);
+    expect(vm.timeLeft, runningTime - elapsed);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(listening, findsNothing);
+    expect(find.text('Quit game?'), findsNothing);
+    expect(find.byType(GameView), findsOneWidget);
+    expect(vm.isPaused, isFalse);
+    expect(vm.currentQuestion, question);
+    expect(vm.currentScore, score);
+
+    await tester.tap(find.byTooltip('Pause'));
+    await settle(tester);
+    expect(find.text('Game paused'), findsOneWidget);
+    final pausedTime = vm.timeLeft;
+
+    await tester.tap(mic);
+    await settle(tester);
+    expect(listening, findsOneWidget);
+    await tester.pump(elapsed);
+    await tester.tap(find.widgetWithText(TextButton, 'Close'));
+    await settle(tester);
+
+    expect(listening, findsNothing);
+    expect(find.text('Game paused'), findsOneWidget);
+    expect(vm.isPaused, isTrue);
+    expect(vm.timeLeft, pausedTime);
+    expect(vm.currentQuestion, question);
+    expect(vm.currentScore, score);
+
+    await tester.tap(find.byTooltip('Resume'));
+    await settle(tester);
+    expect(vm.isPaused, isFalse);
+    expect(vm.timeLeft, lessThan(pausedTime));
+    expect(vm.questionNumber, 2);
+    expect(find.text(question!.text), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await cleanUp(tester, vm);
   });
 
@@ -402,6 +464,7 @@ void main() {
   testWidgets('without a game it offers a way home', (tester) async {
     final vm = await pumpGame(tester, start: false);
     expect(find.text('No game in progress'), findsOneWidget);
+    expect(find.byType(VoiceCommandButton).hitTestable(), findsOneWidget);
     await tester.tap(find.text('Back to home'));
     await tester.pumpAndSettle();
     expect(find.text('Home screen'), findsOneWidget);
@@ -437,6 +500,7 @@ void main() {
         config: passAndPlayConfig(names: const ['Maximilian', 'Bob']),
         questions: questions,
       );
+      expect(find.byType(VoiceCommandButton).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tapAnswer(tester, vm, correct: false);
@@ -447,6 +511,7 @@ void main() {
       await tapAnswer(tester, vm, correct: true);
       await tapVisible(tester, find.text('Finish turn'));
       expect(find.text('Pass the phone to Bob'), findsOneWidget);
+      expect(find.byType(VoiceCommandButton).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cleanUp(tester, vm);
     });

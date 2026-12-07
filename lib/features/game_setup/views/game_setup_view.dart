@@ -8,6 +8,7 @@ import '../../../core/game/game_config.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/widgets/voice_command_button.dart';
 import '../../../data/models/game_mode.dart';
 import '../../game/view_models/game_view_model.dart';
 import '../view_models/game_setup_view_model.dart';
@@ -240,6 +241,7 @@ class _GameSetupScreenState extends State<_GameSetupScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(GameSetupView.titleFor(mode)),
+          actions: const [VoiceCommandButton()],
           leading: canPop
               ? null
               : BackButton(onPressed: () => context.go(AppRoutes.home)),

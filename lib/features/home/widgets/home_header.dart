@@ -11,6 +11,7 @@ class HomeHeader extends StatelessWidget {
     required this.initial,
     required this.totalScore,
     this.onAvatarTap,
+    this.trailing,
   });
 
   final String name;
@@ -19,6 +20,7 @@ class HomeHeader extends StatelessWidget {
 
   /// Called when the avatar is tapped (opens the profile).
   final VoidCallback? onAvatarTap;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +76,7 @@ class HomeHeader extends StatelessWidget {
           textStyle: textTheme.titleSmall,
           semanticsLabel: '$totalScore points',
         ),
+        ?trailing,
       ],
     );
   }

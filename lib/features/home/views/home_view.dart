@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/widgets/voice_command_button.dart';
 import '../../../data/models/game_mode.dart';
 import '../view_models/home_view_model.dart';
 import '../widgets/daily_challenge_card.dart';
@@ -94,6 +95,7 @@ class _HomeContent extends StatelessWidget {
       totalScore: vm.totalScore,
       // Switches to the Profile tab of the shell.
       onAvatarTap: () => context.go(AppRoutes.profile),
+      trailing: const VoiceCommandButton(),
     );
     final streak = StreakCard(
       currentDays: vm.currentStreakDays,
