@@ -12,6 +12,7 @@ abstract final class AppRoutes {
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
   static const setup = '/setup';
+  static const howToPlay = '$setup/how-to-play';
   static const game = '/game';
   static const results = '/results';
   static const packEdit = '/packs/edit';
@@ -33,6 +34,7 @@ abstract final class AppRoutes {
   static const registerName = 'register';
   static const forgotPasswordName = 'forgotPassword';
   static const setupName = 'setup';
+  static const howToPlayName = 'howToPlay';
   static const gameName = 'game';
   static const resultsName = 'results';
   static const packEditName = 'packEdit';
