@@ -7,6 +7,8 @@ import 'package:quiz_arena/core/theme/app_theme.dart';
 import 'package:quiz_arena/data/models/leaderboard_entry.dart';
 import 'package:quiz_arena/data/repositories/leaderboard_repository.dart';
 import 'package:quiz_arena/features/leaderboard/views/leaderboard_view.dart';
+import 'package:quiz_arena/features/leaderboard/widgets/leaderboard_tile.dart';
+import 'package:quiz_arena/features/leaderboard/widgets/podium.dart';
 
 import '../../helpers/test_app.dart';
 
@@ -25,12 +27,13 @@ List<LeaderboardEntry> _board(List<int> scores, {int? currentAt}) => [
 class _FakeLeaderboardRepository implements LeaderboardRepository {
   bool fail = false;
   int loads = 0;
+  List<LeaderboardEntry> global = _board([5000, 4000, 3000], currentAt: 2);
 
   @override
   Future<List<LeaderboardEntry>> getGlobalLeaderboard() async {
     loads++;
     if (fail) throw Exception('offline');
-    return _board([5000, 4000, 3000], currentAt: 2);
+    return global;
   }
 
   @override
@@ -63,6 +66,27 @@ void main() {
     expect(find.byType(LeaderboardView), findsOneWidget);
     expect(find.text('5000'), findsOneWidget);
     expect(find.text('Your rank: #3'), findsOneWidget);
+  });
+
+  testWidgets('top 3 on the podium, the rest as tiles', (tester) async {
+    final repository = _FakeLeaderboardRepository()
+      ..global = _board([5000, 4000, 3000, 2000, 1000], currentAt: 3);
+    setWindowSize(tester, const Size(390, 844));
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Podium), findsOneWidget);
+    expect(find.byType(LeaderboardTile), findsNWidgets(2));
+    // The current player (4th) is a highlighted tile, not on the podium.
+    final myTile = find.ancestor(
+      of: find.text('Player 3'),
+      matching: find.byType(LeaderboardTile),
+    );
+    expect(myTile, findsOneWidget);
+    expect(
+      find.descendant(of: myTile, matching: find.text('You')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the Weekly tab shows the weekly ranking', (tester) async {

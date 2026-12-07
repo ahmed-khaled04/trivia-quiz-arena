@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../data/models/leaderboard_entry.dart';
 import '../view_models/leaderboard_view_model.dart';
+import '../widgets/leaderboard_tile.dart';
+import '../widgets/podium.dart';
 
 /// Leaderboard tab: global and weekly rankings in two tabs.
 class LeaderboardView extends StatelessWidget {
@@ -60,8 +62,8 @@ class _LeaderboardScreen extends StatelessWidget {
   }
 }
 
-/// The selected ranking as a pull-to-refresh list, with the player's own
-/// rank on top.
+/// The selected ranking as a pull-to-refresh list: the top 3 on a podium,
+/// the player's own rank, then everyone else.
 class _RankingList extends StatelessWidget {
   const _RankingList({
     required this.entries,
@@ -99,19 +101,20 @@ class _RankingList extends StatelessWidget {
     }
 
     final rank = currentPlayerRank;
+    // The top 3 are on the podium; the list starts at 4th place.
+    final rest = entries.skip(3).toList();
+
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView.builder(
-        padding: EdgeInsets.symmetric(vertical: spacing.sm),
-        // One extra row on top for "Your rank".
-        itemCount: entries.length + 1,
+        padding: EdgeInsets.all(spacing.md),
+        // Two rows on top: the podium and "Your rank".
+        itemCount: rest.length + 2,
         itemBuilder: (context, index) {
-          if (index == 0) {
+          if (index == 0) return Podium(entries: entries);
+          if (index == 1) {
             return Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: spacing.md,
-                vertical: spacing.sm,
-              ),
+              padding: EdgeInsets.symmetric(vertical: spacing.md),
               child: Text(
                 rank == null
                     ? "You're not on this board yet."
@@ -120,11 +123,9 @@ class _RankingList extends StatelessWidget {
               ),
             );
           }
-          final entry = entries[index - 1];
-          return ListTile(
-            leading: Text('#${entry.rank}', style: textTheme.titleMedium),
-            title: Text(entry.nickname),
-            trailing: Text('${entry.score}', style: textTheme.titleMedium),
+          return Padding(
+            padding: EdgeInsets.only(bottom: spacing.sm),
+            child: LeaderboardTile(entry: rest[index - 2]),
           );
         },
       ),
