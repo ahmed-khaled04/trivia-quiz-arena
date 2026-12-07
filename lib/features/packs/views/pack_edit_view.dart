@@ -8,6 +8,7 @@ import '../../../core/utils/validators.dart';
 import '../view_models/pack_editor_view_model.dart';
 import '../widgets/empty_packs_view.dart';
 import '../widgets/pack_question_tile.dart';
+import '../widgets/question_form_sheet.dart';
 
 /// Create or edit a question pack: title, description and its questions.
 class PackEditView extends StatefulWidget {
@@ -120,7 +121,13 @@ class _PackEditViewState extends State<PackEditView> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: EdgeInsets.all(spacing.md),
+        // Extra bottom padding keeps the last button above the system bar.
+        padding: EdgeInsets.fromLTRB(
+          spacing.md,
+          spacing.md,
+          spacing.md,
+          spacing.md + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           TextFormField(
             controller: _titleController,
@@ -169,12 +176,32 @@ class _PackEditViewState extends State<PackEditView> {
             PackQuestionTile(
               number: i + 1,
               question: questions[i],
+              onTap: () => _editQuestion(vm, i),
               onDelete: () => vm.removeQuestion(i),
             ),
             SizedBox(height: spacing.sm),
           ],
+          SizedBox(height: spacing.sm),
+          FilledButton.tonalIcon(
+            onPressed: () => _addQuestion(vm),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Add question'),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _addQuestion(PackEditorViewModel vm) async {
+    final question = await showQuestionFormSheet(context);
+    if (question != null) vm.addQuestion(question);
+  }
+
+  Future<void> _editQuestion(PackEditorViewModel vm, int index) async {
+    final question = await showQuestionFormSheet(
+      context,
+      initial: vm.questions[index],
+    );
+    if (question != null) vm.updateQuestion(index, question);
   }
 }

@@ -62,4 +62,31 @@ abstract final class Validators {
     }
     return null;
   }
+
+  /// Number of answer options every custom question has.
+  static const int packOptionCount = 4;
+
+  /// A custom question's answers: four different, non-empty options and
+  /// exactly one correct answer ([correctIndex] points at it).
+  ///
+  /// Options are compared without surrounding spaces and ignoring case, so
+  /// "Paris" and " paris" count as the same option.
+  static String? packOptions(List<String> options, int? correctIndex) {
+    final cleaned = [for (final option in options) option.trim().toLowerCase()];
+    if (cleaned.length != packOptionCount) {
+      return 'A question needs exactly $packOptionCount options';
+    }
+    if (cleaned.any((option) => option.isEmpty)) {
+      return 'Please fill in all $packOptionCount options';
+    }
+    if (cleaned.toSet().length != packOptionCount) {
+      return 'The options must all be different';
+    }
+    if (correctIndex == null ||
+        correctIndex < 0 ||
+        correctIndex >= packOptionCount) {
+      return 'Please choose the correct answer';
+    }
+    return null;
+  }
 }

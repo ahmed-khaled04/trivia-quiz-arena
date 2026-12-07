@@ -94,4 +94,42 @@ void main() {
       expect(Validators.nickname('quiz!'), isNotNull);
     });
   });
+
+  group('Validators.packOptions', () {
+    const valid = ['Paris', 'London', 'Rome', 'Cairo'];
+
+    test('accepts four different options with one correct answer', () {
+      expect(Validators.packOptions(valid, 0), isNull);
+      expect(Validators.packOptions(valid, 3), isNull);
+    });
+
+    test('rejects a wrong number of options', () {
+      expect(Validators.packOptions(['A', 'B', 'C'], 0), isNotNull);
+      expect(Validators.packOptions(['A', 'B', 'C', 'D', 'E'], 0), isNotNull);
+    });
+
+    test('rejects empty or blank options', () {
+      expect(
+        Validators.packOptions(['Paris', '', 'Rome', 'Cairo'], 0),
+        isNotNull,
+      );
+      expect(
+        Validators.packOptions(['Paris', '  ', 'Rome', 'Cairo'], 0),
+        isNotNull,
+      );
+    });
+
+    test('rejects repeated options, ignoring case and spaces', () {
+      expect(
+        Validators.packOptions(['Paris', ' paris', 'Rome', 'Cairo'], 0),
+        isNotNull,
+      );
+    });
+
+    test('requires exactly one correct answer', () {
+      expect(Validators.packOptions(valid, null), isNotNull);
+      expect(Validators.packOptions(valid, 4), isNotNull);
+      expect(Validators.packOptions(valid, -1), isNotNull);
+    });
+  });
 }
