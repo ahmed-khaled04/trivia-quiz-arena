@@ -95,7 +95,17 @@ class _HomeContent extends StatelessWidget {
       totalScore: vm.totalScore,
       // Switches to the Profile tab of the shell.
       onAvatarTap: () => context.go(AppRoutes.profile),
-      trailing: const VoiceCommandButton(),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Notifications',
+            icon: const Icon(Icons.notifications_none_rounded),
+            onPressed: () => context.push(AppRoutes.notifications),
+          ),
+          const VoiceCommandButton(),
+        ],
+      ),
     );
     final streak = StreakCard(
       currentDays: vm.currentStreakDays,
