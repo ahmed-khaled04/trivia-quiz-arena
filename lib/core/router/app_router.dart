@@ -18,6 +18,7 @@ import '../../features/packs/views/pack_edit_view.dart';
 import '../../features/packs/views/pack_preview_view.dart';
 import '../../features/packs/views/packs_view.dart';
 import '../../features/results/views/results_view.dart';
+import '../../features/settings/views/about_view.dart';
 import '../../features/settings/views/settings_view.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
@@ -107,6 +108,13 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
         path: AppRoutes.settings,
         name: AppRoutes.settingsName,
         builder: (context, state) => const SettingsView(),
+        routes: [
+          GoRoute(
+            path: 'about',
+            name: AppRoutes.aboutName,
+            builder: (context, state) => const AboutView(),
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.notifications,
