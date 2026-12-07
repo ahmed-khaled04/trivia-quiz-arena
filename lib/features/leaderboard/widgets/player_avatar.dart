@@ -29,7 +29,14 @@ class PlayerAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = (radius ?? context.spacing.mdLg) * 2;
+    final spacing = context.spacing;
+    final textTheme = context.textTheme;
+    final r = radius ?? spacing.mdLg;
+    final size = r * 2;
+    // Bigger circles get a bigger letter.
+    final letterStyle = r >= spacing.xl
+        ? textTheme.headlineMedium
+        : textTheme.titleMedium;
 
     return Container(
       width: size,
@@ -42,9 +49,7 @@ class PlayerAvatar extends StatelessWidget {
       ),
       child: Text(
         initialOf(nickname),
-        style: context.textTheme.titleMedium?.copyWith(
-          color: context.colors.onSurface,
-        ),
+        style: letterStyle?.copyWith(color: context.colors.onSurface),
       ),
     );
   }
