@@ -7,6 +7,7 @@ import '../../data/models/game_mode.dart';
 abstract final class AppRoutes {
   // Full-screen routes (outside the bottom-nav shell).
   static const splash = '/splash';
+  static const onboarding = '/onboarding';
   static const login = '/login';
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
@@ -25,6 +26,7 @@ abstract final class AppRoutes {
 
   // Route names.
   static const splashName = 'splash';
+  static const onboardingName = 'onboarding';
   static const loginName = 'login';
   static const registerName = 'register';
   static const forgotPasswordName = 'forgotPassword';
