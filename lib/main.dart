@@ -18,6 +18,7 @@ import 'data/repositories/quiz_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'features/auth/view_models/auth_view_model.dart';
 import 'features/game/view_models/game_view_model.dart';
+import 'features/settings/view_models/settings_view_model.dart';
 import 'features/settings/view_models/theme_view_model.dart';
 
 Future<void> main() async {
@@ -48,6 +49,9 @@ Future<void> main() async {
         // App-wide view-models.
         ChangeNotifierProvider(
           create: (_) => ThemeViewModel(settingsRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => SettingsViewModel(settingsRepository),
         ),
         ChangeNotifierProvider(
           create: (ctx) => AuthViewModel(ctx.read<AuthRepository>()),
