@@ -19,6 +19,8 @@ import '../../data/models/question_pack.dart';
 import '../../features/packs/views/pack_edit_view.dart';
 import '../../features/packs/views/pack_preview_view.dart';
 import '../../features/packs/views/packs_view.dart';
+import '../../data/models/answer_record.dart';
+import '../../features/results/views/mistakes_review_view.dart';
 import '../../features/results/views/results_view.dart';
 import '../../features/settings/views/about_view.dart';
 import '../../features/settings/views/settings_view.dart';
@@ -92,6 +94,20 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
         path: AppRoutes.results,
         name: AppRoutes.resultsName,
         builder: (context, state) => const ResultsView(),
+        routes: [
+          // The player's answers are passed as the route's `extra`; they
+          // are lost on a web refresh, and the page then shows no mistakes.
+          GoRoute(
+            path: 'mistakes',
+            name: AppRoutes.mistakesReviewName,
+            builder: (context, state) => MistakesReviewView(
+              answers: switch (state.extra) {
+                final List<AnswerRecord> answers => answers,
+                _ => null,
+              },
+            ),
+          ),
+        ],
       ),
       // Listed before the shell so /packs/edit opens full-screen.
       GoRoute(
