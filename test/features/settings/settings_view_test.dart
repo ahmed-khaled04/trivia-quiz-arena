@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/router/app_router.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
+import 'package:quiz_arena/data/models/settings_preferences.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_app.dart';
 
 void main() {
-  testWidgets('language and notification controls are independent and local', (
-    tester,
-  ) async {
+  testWidgets('preferences survive navigation and app restart', (tester) async {
     setWindowSize(tester, const Size(400, 800));
     final repository = await testSettingsRepository();
     final router = createAppRouter(initialLocation: AppRoutes.settings);
@@ -17,7 +18,7 @@ void main() {
     await tester.pumpWidget(buildTestApp(repository, router: router));
     await tester.pumpAndSettle();
 
-    final dropdown = find.byType(DropdownMenu<String>);
+    final dropdown = find.byType(DropdownMenu<SettingsLanguage>);
     final languageField = find.descendant(
       of: dropdown,
       matching: find.byType(TextField),
@@ -85,9 +86,23 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
-    expect(selectedLanguage(), 'English');
-    expect(notificationValues(), [false, false, false, false]);
-    expect(repository.loadThemeMode(), ThemeMode.light);
+    expect(selectedLanguage(), 'Arabic');
+    expect(notificationValues(), [true, false, true, true]);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final reopened = SharedPrefsSettingsRepository(prefs);
+    final restartedRouter = createAppRouter(
+      initialLocation: AppRoutes.settings,
+    );
+    addTearDown(restartedRouter.dispose);
+    await tester.pumpWidget(buildTestApp(reopened, router: restartedRouter));
+    await tester.pumpAndSettle();
+
+    expect(selectedLanguage(), 'Arabic');
+    expect(notificationValues(), [true, false, true, true]);
+    expect(reopened.loadThemeMode(), ThemeMode.light);
     expect(tester.takeException(), isNull);
   });
 

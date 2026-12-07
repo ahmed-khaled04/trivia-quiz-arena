@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/theme_context.dart';
+import '../../../data/models/settings_preferences.dart';
+import '../view_models/settings_view_model.dart';
 import '../widgets/theme_mode_selector.dart';
 
 class SettingsView extends StatefulWidget {
@@ -11,14 +14,23 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  String _language = 'English';
-  bool _challengeNotifications = false;
-  bool _challengeResults = false;
-  bool _dailyChallengeReminders = false;
-  bool _streakReminders = false;
+  final _languageController = TextEditingController();
+
+  @override
+  void dispose() {
+    _languageController.dispose();
+    super.dispose();
+  }
+
+  void _showSaveError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Couldn't save the preference. Try again.")),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = context.watch<SettingsViewModel>();
     final spacing = context.spacing;
     final sectionStyle = context.textTheme.titleMedium;
 
@@ -39,17 +51,22 @@ class _SettingsViewState extends State<SettingsView> {
             SizedBox(height: spacing.sm),
             Semantics(
               label: 'Language',
-              child: DropdownMenu<String>(
+              child: DropdownMenu<SettingsLanguage>(
                 expandedInsets: EdgeInsets.zero,
                 selectOnly: true,
-                initialSelection: _language,
-                dropdownMenuEntries: const [
-                  DropdownMenuEntry(value: 'English', label: 'English'),
-                  DropdownMenuEntry(value: 'Arabic', label: 'Arabic'),
+                controller: _languageController,
+                initialSelection: viewModel.language,
+                dropdownMenuEntries: [
+                  for (final language in SettingsLanguage.values)
+                    DropdownMenuEntry(value: language, label: language.label),
                 ],
-                onSelected: (language) {
+                onSelected: (language) async {
                   if (language == null) return;
-                  setState(() => _language = language);
+                  final saved = await viewModel.setLanguage(language);
+                  if (!saved && mounted) {
+                    _languageController.text = viewModel.language.label;
+                    _showSaveError();
+                  }
                 },
               ),
             ),
@@ -59,30 +76,18 @@ class _SettingsViewState extends State<SettingsView> {
             Card(
               child: Column(
                 children: [
-                  SwitchListTile(
-                    title: const Text('Challenge notifications'),
-                    value: _challengeNotifications,
-                    onChanged: (value) =>
-                        setState(() => _challengeNotifications = value),
-                  ),
-                  SwitchListTile(
-                    title: const Text('Challenge results'),
-                    value: _challengeResults,
-                    onChanged: (value) =>
-                        setState(() => _challengeResults = value),
-                  ),
-                  SwitchListTile(
-                    title: const Text('Daily challenge reminders'),
-                    value: _dailyChallengeReminders,
-                    onChanged: (value) =>
-                        setState(() => _dailyChallengeReminders = value),
-                  ),
-                  SwitchListTile(
-                    title: const Text('Streak reminders'),
-                    value: _streakReminders,
-                    onChanged: (value) =>
-                        setState(() => _streakReminders = value),
-                  ),
+                  for (final preference in NotificationPreference.values)
+                    SwitchListTile(
+                      title: Text(preference.label),
+                      value: viewModel.isNotificationEnabled(preference),
+                      onChanged: (enabled) async {
+                        final saved = await viewModel.setNotificationPreference(
+                          preference,
+                          enabled,
+                        );
+                        if (!saved && mounted) _showSaveError();
+                      },
+                    ),
                 ],
               ),
             ),

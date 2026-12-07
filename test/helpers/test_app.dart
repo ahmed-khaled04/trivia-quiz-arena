@@ -18,6 +18,7 @@ import 'package:quiz_arena/data/repositories/quiz_repository.dart';
 import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/auth/view_models/auth_view_model.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
+import 'package:quiz_arena/features/settings/view_models/settings_view_model.dart';
 import 'package:quiz_arena/features/settings/view_models/theme_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -55,6 +56,7 @@ Widget buildTestApp(
         create: (_) => MockPlayerStatsRepository(),
       ),
       ChangeNotifierProvider(create: (_) => ThemeViewModel(settings)),
+      ChangeNotifierProvider(create: (_) => SettingsViewModel(settings)),
       ChangeNotifierProvider(
         create: (ctx) => (createAuthViewModel ?? AuthViewModel.new)(
           ctx.read<AuthRepository>(),

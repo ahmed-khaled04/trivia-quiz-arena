@@ -1,18 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/settings_preferences.dart';
+
 /// Stores the user's app settings on the device.
 abstract interface class SettingsRepository {
   /// The saved theme mode, or [ThemeMode.system] if none was saved yet.
   ThemeMode loadThemeMode();
 
   Future<void> saveThemeMode(ThemeMode mode);
+
+  SettingsLanguage loadLanguage();
+
+  Future<void> saveLanguage(SettingsLanguage language);
+
+  Set<NotificationPreference> loadNotificationPrefs();
+
+  Future<void> saveNotificationPrefs(Set<NotificationPreference> enabled);
 }
 
 class SharedPrefsSettingsRepository implements SettingsRepository {
   SharedPrefsSettingsRepository(this._prefs);
 
   static const _themeModeKey = 'theme_mode';
+  static const _languageKey = 'settings_language';
+  static const _notificationPrefsKey = 'settings_notifications';
 
   final SharedPreferences _prefs;
 
@@ -28,5 +40,42 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
   @override
   Future<void> saveThemeMode(ThemeMode mode) async {
     await _prefs.setString(_themeModeKey, mode.name);
+  }
+
+  @override
+  SettingsLanguage loadLanguage() {
+    final saved = _prefs.get(_languageKey);
+    return SettingsLanguage.values.firstWhere(
+      (language) => language.code == saved,
+      orElse: () => SettingsLanguage.english,
+    );
+  }
+
+  @override
+  Future<void> saveLanguage(SettingsLanguage language) async {
+    if (!await _prefs.setString(_languageKey, language.code)) {
+      throw StateError('Could not save language.');
+    }
+  }
+
+  @override
+  Set<NotificationPreference> loadNotificationPrefs() {
+    final saved = _prefs.get(_notificationPrefsKey);
+    if (saved is! List<Object?>) return {};
+
+    return {
+      for (final preference in NotificationPreference.values)
+        if (saved.contains(preference.name)) preference,
+    };
+  }
+
+  @override
+  Future<void> saveNotificationPrefs(
+    Set<NotificationPreference> enabled,
+  ) async {
+    final values = enabled.map((preference) => preference.name).toList();
+    if (!await _prefs.setStringList(_notificationPrefsKey, values)) {
+      throw StateError('Could not save notification preferences.');
+    }
   }
 }
