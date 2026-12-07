@@ -11,6 +11,7 @@ import '../../features/game_setup/views/game_setup_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../features/leaderboard/views/leaderboard_view.dart';
 import '../../features/leaderboard/views/profile_view.dart';
+import '../../features/onboarding/views/onboarding_view.dart';
 import '../../data/models/question_pack.dart';
 import '../../features/packs/views/pack_edit_view.dart';
 import '../../features/packs/views/pack_preview_view.dart';
@@ -35,6 +36,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
         path: AppRoutes.splash,
         name: AppRoutes.splashName,
         builder: (context, state) => const SplashView(),
+      ),
+      GoRoute(
+        path: AppRoutes.onboarding,
+        name: AppRoutes.onboardingName,
+        builder: (context, state) => const OnboardingView(),
       ),
       GoRoute(
         path: AppRoutes.login,
