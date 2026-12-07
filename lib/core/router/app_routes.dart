@@ -16,6 +16,7 @@ abstract final class AppRoutes {
   static const packEdit = '/packs/edit';
   static const packPreview = '/packs/preview';
   static const settings = '/settings';
+  static const gameplayPreferences = '/settings/gameplay';
 
   // Shell tabs.
   static const home = '/home';
@@ -34,6 +35,7 @@ abstract final class AppRoutes {
   static const packEditName = 'packEdit';
   static const packPreviewName = 'packPreview';
   static const settingsName = 'settings';
+  static const gameplayPreferencesName = 'gameplayPreferences';
   static const homeName = 'home';
   static const leaderboardName = 'leaderboard';
   static const packsName = 'packs';

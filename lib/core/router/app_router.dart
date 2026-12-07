@@ -7,6 +7,7 @@ import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_view.dart';
 import '../../features/auth/views/splash_view.dart';
 import '../../features/game/views/game_view.dart';
+import '../../features/game/views/gameplay_preferences_view.dart';
 import '../../features/game_setup/views/game_setup_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../features/leaderboard/views/leaderboard_view.dart';
@@ -100,6 +101,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
         path: AppRoutes.settings,
         name: AppRoutes.settingsName,
         builder: (context, state) => const SettingsView(),
+      ),
+      GoRoute(
+        path: AppRoutes.gameplayPreferences,
+        name: AppRoutes.gameplayPreferencesName,
+        builder: (context, state) => const GameplayPreferencesView(),
       ),
 
       // Main shell: one branch (own navigation stack) per tab.
