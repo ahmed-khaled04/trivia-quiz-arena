@@ -289,6 +289,52 @@ void main() {
     });
   });
 
+  group('pause', () {
+    test('pause stops the countdown and resume continues it', () {
+      runFake((async, vm, _, _) {
+        start(async, vm, soloConfig(), 5);
+        async.elapse(const Duration(seconds: 5));
+        expect(vm.secondsLeft, 15);
+
+        vm.pause();
+        expect(vm.isPaused, isTrue);
+        expect(async.periodicTimerCount, 0);
+        async.elapse(const Duration(minutes: 1));
+        expect(vm.secondsLeft, 15);
+        expect(vm.isAnswered, isFalse);
+
+        vm.resume();
+        expect(vm.isPaused, isFalse);
+        expect(async.periodicTimerCount, 1);
+        async.elapse(const Duration(seconds: 5));
+        expect(vm.secondsLeft, 10);
+      });
+    });
+
+    test('answers and lifelines are blocked while paused', () {
+      runFake((async, vm, _, _) {
+        start(async, vm, soloConfig(), 5);
+        vm.pause();
+
+        expect(vm.canSkip, isFalse);
+        expect(vm.canUseFiftyFifty, isFalse);
+        vm.selectAnswer(rightAnswer(vm));
+        expect(vm.isAnswered, isFalse);
+      });
+    });
+
+    test('pause is not allowed once the question is answered', () {
+      runFake((async, vm, _, _) {
+        start(async, vm, soloConfig(), 5);
+        vm.selectAnswer(rightAnswer(vm));
+
+        expect(vm.canPause, isFalse);
+        vm.pause();
+        expect(vm.isPaused, isFalse);
+      });
+    });
+  });
+
   group('lifelines', () {
     test('skip scores 0, keeps the streak and can be used once', () {
       runFake((async, vm, _, _) {

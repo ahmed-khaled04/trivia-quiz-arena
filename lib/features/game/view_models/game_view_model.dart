@@ -53,6 +53,9 @@ class GameViewModel extends ChangeNotifier {
 
   /// Time left when the question was resolved (the ring freezes there).
   Duration? _frozenTimeLeft;
+
+  /// Time left when the player paused; null while not paused.
+  Duration? _pausedTimeLeft;
   Timer? _ticker;
 
   /// Bumped whenever the current game is replaced or abandoned, so late
@@ -192,8 +195,15 @@ class GameViewModel extends ChangeNotifier {
   /// How the current question was resolved; null while it is open.
   AnswerOutcome? get lastOutcome => _lastOutcome;
 
-  bool get canUseFiftyFifty => _engine?.canUseFiftyFifty ?? false;
-  bool get canSkip => _engine?.canSkip ?? false;
+  bool get canUseFiftyFifty =>
+      !isPaused && (_engine?.canUseFiftyFifty ?? false);
+  bool get canSkip => !isPaused && (_engine?.canSkip ?? false);
+
+  /// True while the countdown is stopped by [pause].
+  bool get isPaused => _pausedTimeLeft != null;
+
+  /// Pausing is only allowed while a question is open.
+  bool get canPause => isPlaying && !isAnswered && !isPaused;
 
   /// Who plays next, during betweenTurns; otherwise null.
   String? get nextPlayerName => _engine?.nextPlayerName;
@@ -208,6 +218,8 @@ class GameViewModel extends ChangeNotifier {
   Duration get timeLeft {
     final frozen = _frozenTimeLeft;
     if (frozen != null) return frozen;
+    final paused = _pausedTimeLeft;
+    if (paused != null) return paused;
     final endsAt = _endsAt;
     if (endsAt == null) return Duration.zero;
     final left = endsAt.difference(_clock());
@@ -232,6 +244,11 @@ class GameViewModel extends ChangeNotifier {
     _questionStartedAt = now;
     _endsAt = now.add(_questionDuration);
     _frozenTimeLeft = null;
+    _pausedTimeLeft = null;
+    _startTicker();
+  }
+
+  void _startTicker() {
     _ticker?.cancel();
     _ticker = Timer.periodic(_tickInterval, (_) => _onTick());
   }
@@ -259,7 +276,11 @@ class GameViewModel extends ChangeNotifier {
   void selectAnswer(String option) {
     final engine = _engine;
     final startedAt = _questionStartedAt;
-    if (engine == null || startedAt == null || !isPlaying || isAnswered) {
+    if (engine == null ||
+        startedAt == null ||
+        !isPlaying ||
+        isAnswered ||
+        isPaused) {
       return;
     }
     if (!engine.visibleOptions.contains(option)) return;
@@ -282,6 +303,27 @@ class GameViewModel extends ChangeNotifier {
   void skip() {
     if (!canSkip) return;
     _resolve(_engine!.skip());
+  }
+
+  /// Stops the countdown and keeps the time that was left.
+  void pause() {
+    if (!canPause) return;
+    _pausedTimeLeft = timeLeft;
+    _stopTicker();
+    _notify();
+  }
+
+  /// Restarts the countdown from the time that was left when paused.
+  void resume() {
+    final left = _pausedTimeLeft;
+    if (left == null || !isPlaying) return;
+    final endsAt = _clock().add(left);
+    _endsAt = endsAt;
+    // Move the start too, so the paused time does not count as time taken.
+    _questionStartedAt = endsAt.subtract(_questionDuration);
+    _pausedTimeLeft = null;
+    _startTicker();
+    _notify();
   }
 
   /// Moves on after the feedback: next question, betweenTurns or finished.
@@ -372,6 +414,7 @@ class GameViewModel extends ChangeNotifier {
     _questionStartedAt = null;
     _endsAt = null;
     _frozenTimeLeft = null;
+    _pausedTimeLeft = null;
   }
 
   /// Discards the current game; returns the new generation.

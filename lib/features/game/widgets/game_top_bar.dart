@@ -5,8 +5,8 @@ import '../../../core/theme/theme_context.dart';
 import '../../../core/widgets/info_pill.dart';
 import '../view_models/game_view_model.dart';
 
-/// Close button, "Question 3 of 10" with a progress bar and, in
-/// pass-and-play, the current player's name.
+/// Close button, "Question 3 of 10" with a progress bar, in pass-and-play
+/// the current player's name, and a pause / resume button.
 class GameTopBar extends StatelessWidget {
   const GameTopBar({super.key, required this.onClose});
 
@@ -15,13 +15,16 @@ class GameTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (number, total, player) = context.select(
+    final (number, total, player, isPaused, canPause) = context.select(
       (GameViewModel vm) => (
         vm.questionNumber,
         vm.totalQuestions,
         vm.isPassAndPlay ? vm.currentPlayerName : null,
+        vm.isPaused,
+        vm.canPause,
       ),
     );
+    final vm = context.read<GameViewModel>();
     final colors = context.colors;
     final spacing = context.spacing;
     final textTheme = context.textTheme;
@@ -30,7 +33,7 @@ class GameTopBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
         spacing.sm,
         spacing.sm,
-        spacing.mdLg,
+        spacing.sm,
         spacing.xs,
       ),
       child: Row(
@@ -79,6 +82,15 @@ class GameTopBar extends StatelessWidget {
               ),
             ),
           ],
+          SizedBox(width: spacing.xs),
+          // Disabled while the answer feedback is showing.
+          IconButton(
+            onPressed: isPaused ? vm.resume : (canPause ? vm.pause : null),
+            tooltip: isPaused ? 'Resume' : 'Pause',
+            icon: Icon(
+              isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            ),
+          ),
         ],
       ),
     );
