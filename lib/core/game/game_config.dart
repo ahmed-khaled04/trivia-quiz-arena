@@ -12,6 +12,8 @@ class GameConfig {
     required this.questionCount,
     this.playerNames = const ['You'],
     this.rules = const ScoringRules(),
+    this.showCorrectAnswer = true,
+    this.vibrateOnAnswer = true,
   });
 
   /// How the game is played.
@@ -32,8 +34,17 @@ class GameConfig {
   /// Player names in turn order (one name for non-pass-and-play modes).
   final List<String> playerNames;
 
-  /// Scoring constants.
+  /// Scoring constants, including the time per question.
   final ScoringRules rules;
+
+  /// Highlight the right option after a wrong answer, a timeout or a skip.
+  final bool showCorrectAnswer;
+
+  /// Short vibration when an answer is picked.
+  final bool vibrateOnAnswer;
+
+  /// Time to answer each question, from [rules].
+  int get secondsPerQuestion => rules.questionDuration.inSeconds;
 
   static const minQuestions = 5;
   static const maxQuestions = 50;

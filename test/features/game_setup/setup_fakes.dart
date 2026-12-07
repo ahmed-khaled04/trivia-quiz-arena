@@ -1,12 +1,16 @@
 import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:quiz_arena/core/game/game_config.dart';
 import 'package:quiz_arena/data/models/category.dart';
 import 'package:quiz_arena/data/models/daily_challenge.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
+import 'package:quiz_arena/data/models/gameplay_prefs.dart';
+import 'package:quiz_arena/data/models/settings_preferences.dart';
 import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/models/question_pack.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 
 const testCategories = [
@@ -121,4 +125,46 @@ class FakeGameViewModel extends ChangeNotifier implements GameViewModel {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Keeps settings in memory; starts with the default gameplay preferences.
+class FakeSettingsRepository implements SettingsRepository {
+  GameplayPrefs gameplayPrefs = const GameplayPrefs();
+  ThemeMode themeMode = ThemeMode.system;
+  SettingsLanguage language = SettingsLanguage.english;
+  Set<NotificationPreference> notificationPrefs = {};
+  bool onboardingSeen = true;
+
+  @override
+  ThemeMode loadThemeMode() => themeMode;
+
+  @override
+  Future<void> saveThemeMode(ThemeMode mode) async => themeMode = mode;
+
+  @override
+  SettingsLanguage loadLanguage() => language;
+
+  @override
+  Future<void> saveLanguage(SettingsLanguage value) async => language = value;
+
+  @override
+  Set<NotificationPreference> loadNotificationPrefs() => notificationPrefs;
+
+  @override
+  Future<void> saveNotificationPrefs(
+    Set<NotificationPreference> enabled,
+  ) async => notificationPrefs = enabled;
+
+  @override
+  bool hasSeenOnboarding() => onboardingSeen;
+
+  @override
+  Future<void> markOnboardingSeen() async => onboardingSeen = true;
+
+  @override
+  GameplayPrefs loadGameplayPrefs() => gameplayPrefs;
+
+  @override
+  Future<void> saveGameplayPrefs(GameplayPrefs prefs) async =>
+      gameplayPrefs = prefs;
 }

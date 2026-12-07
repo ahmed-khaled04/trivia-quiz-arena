@@ -212,9 +212,13 @@ class _ActionsArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (outcome, last, moreTurns) = context.select(
-      (GameViewModel vm) =>
-          (vm.lastOutcome, vm.isLastQuestion, vm.hasMoreTurns),
+    final (outcome, last, moreTurns, showCorrect) = context.select(
+      (GameViewModel vm) => (
+        vm.lastOutcome,
+        vm.isLastQuestion,
+        vm.hasMoreTurns,
+        vm.config?.showCorrectAnswer ?? true,
+      ),
     );
     final nextLabel = !last
         ? 'Next'
@@ -230,6 +234,7 @@ class _ActionsArea extends StatelessWidget {
               outcome: outcome,
               nextLabel: nextLabel,
               onNext: onNext,
+              showCorrectAnswer: showCorrect,
             ),
     );
   }

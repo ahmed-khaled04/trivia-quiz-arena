@@ -12,9 +12,13 @@ class AnswerFeedback extends StatelessWidget {
     required this.outcome,
     required this.nextLabel,
     required this.onNext,
+    this.showCorrectAnswer = true,
   });
 
   final AnswerOutcome outcome;
+
+  /// False hides the right answer after a miss (Gameplay Preferences).
+  final bool showCorrectAnswer;
 
   /// "Next", "Finish turn" or "See results".
   final String nextLabel;
@@ -49,7 +53,9 @@ class AnswerFeedback extends StatelessWidget {
         ? (outcome.streakAfter >= 2
               ? '${outcome.streakAfter} in a row, keep it up!'
               : 'Nice one!')
-        : 'Answer: ${outcome.correctAnswer}';
+        : showCorrectAnswer
+        ? 'Answer: ${outcome.correctAnswer}'
+        : 'Keep going!';
 
     return Column(
       key: const ValueKey('answer-feedback'),

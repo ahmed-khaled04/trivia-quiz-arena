@@ -9,6 +9,7 @@ import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 import 'package:quiz_arena/features/game_setup/views/game_setup_view.dart';
 import 'package:quiz_arena/features/game_setup/widgets/category_chip.dart';
@@ -48,6 +49,7 @@ Widget _app(
     providers: [
       Provider<QuizRepository>.value(value: quiz ?? FakeQuizRepository()),
       Provider<PackRepository>.value(value: packs ?? FakePackRepository()),
+      Provider<SettingsRepository>.value(value: FakeSettingsRepository()),
       ChangeNotifierProvider<GameViewModel>.value(value: game),
     ],
     child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),

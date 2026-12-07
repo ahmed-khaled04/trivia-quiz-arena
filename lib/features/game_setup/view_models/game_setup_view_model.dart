@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import '../../../core/game/game_config.dart';
+import '../../../core/game/scoring_rules.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/models/category.dart';
 import '../../../data/models/difficulty.dart';
 import '../../../data/models/game_mode.dart';
+import '../../../data/models/gameplay_prefs.dart';
 import '../../../data/models/question.dart';
 import '../../../data/models/question_pack.dart';
 import '../../../data/repositories/pack_repository.dart';
@@ -24,6 +26,7 @@ class GameSetupViewModel extends ChangeNotifier {
     required this._quizRepository,
     required this._packRepository,
     GameConfig? initialConfig,
+    this._gameplayPrefs = const GameplayPrefs(),
   }) : _playerNames = [
          for (var i = 1; i <= GameConfig.minPlayers; i++) 'Player $i',
        ] {
@@ -48,6 +51,9 @@ class GameSetupViewModel extends ChangeNotifier {
 
   final QuizRepository _quizRepository;
   final PackRepository _packRepository;
+
+  /// Saved on the Gameplay Preferences page; applied in [buildConfig].
+  final GameplayPrefs _gameplayPrefs;
 
   bool _isLoading = false;
   String? _loadError;
@@ -348,6 +354,11 @@ class GameSetupViewModel extends ChangeNotifier {
       playerNames: isPassAndPlay
           ? [for (final n in playerNames) n.trim()]
           : const [singlePlayerName],
+      rules: ScoringRules(
+        questionDuration: Duration(seconds: _gameplayPrefs.secondsPerQuestion),
+      ),
+      showCorrectAnswer: _gameplayPrefs.showCorrectAnswer,
+      vibrateOnAnswer: _gameplayPrefs.vibrateOnAnswer,
     );
   }
 

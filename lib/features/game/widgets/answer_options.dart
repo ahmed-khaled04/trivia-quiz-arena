@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/game/game_engine.dart';
@@ -30,18 +31,28 @@ class AnswerOptions extends StatelessWidget {
     final vm = context.read<GameViewModel>();
     final options = question?.options ?? const <String>[];
     final visibleSet = vm.visibleOptions.toSet();
+    final showCorrect = vm.config?.showCorrectAnswer ?? true;
+    final vibrate = vm.config?.vibrateOnAnswer ?? false;
+
+    void pick(String text) {
+      if (vibrate) HapticFeedback.mediumImpact();
+      vm.selectAnswer(text);
+    }
 
     Widget option(int i) {
       final text = options[i];
-      final state = _stateOf(text, visibleSet.contains(text), outcome);
+      final state = _stateOf(
+        text,
+        visibleSet.contains(text),
+        outcome,
+        showCorrect,
+      );
       return AnswerOptionButton(
         key: ValueKey('answer-option-$i'),
         letter: letters[i % letters.length],
         text: text,
         state: state,
-        onTap: state == AnswerOptionState.idle
-            ? () => vm.selectAnswer(text)
-            : null,
+        onTap: state == AnswerOptionState.idle ? () => pick(text) : null,
       );
     }
 
@@ -87,11 +98,17 @@ class AnswerOptions extends StatelessWidget {
     String option,
     bool visible,
     AnswerOutcome? outcome,
+    bool showCorrect,
   ) {
     if (outcome == null) {
       return visible ? AnswerOptionState.idle : AnswerOptionState.removed;
     }
-    if (option == outcome.correctAnswer) return AnswerOptionState.correct;
+    // A missed question only reveals the right answer when the player
+    // wants it (Gameplay Preferences).
+    final reveal = outcome.isCorrect || showCorrect;
+    if (option == outcome.correctAnswer && reveal) {
+      return AnswerOptionState.correct;
+    }
     if (option == outcome.chosenAnswer) return AnswerOptionState.wrong;
     return visible ? AnswerOptionState.faded : AnswerOptionState.removed;
   }
