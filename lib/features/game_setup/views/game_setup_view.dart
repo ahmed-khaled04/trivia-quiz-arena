@@ -241,7 +241,17 @@ class _GameSetupScreenState extends State<_GameSetupScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(GameSetupView.titleFor(mode)),
-          actions: const [VoiceCommandButton()],
+          actions: [
+            IconButton(
+              tooltip: 'How to play',
+              icon: const Icon(Icons.help_outline_rounded),
+              onPressed: () => context.pushNamed(
+                AppRoutes.howToPlayName,
+                queryParameters: {AppRoutes.modeParam: mode.name},
+              ),
+            ),
+            const VoiceCommandButton(),
+          ],
           leading: canPop
               ? null
               : BackButton(onPressed: () => context.go(AppRoutes.home)),
