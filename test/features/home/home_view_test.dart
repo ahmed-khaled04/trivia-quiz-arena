@@ -15,6 +15,7 @@ import 'package:quiz_arena/core/router/app_router.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/features/home/views/home_view.dart';
 import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
+import 'package:quiz_arena/features/notifications/views/notifications_view.dart';
 import 'package:quiz_arena/features/home/widgets/daily_challenge_card.dart';
 import 'package:quiz_arena/features/home/widgets/game_mode_tile.dart';
 import 'package:quiz_arena/features/home/widgets/home_header.dart';
@@ -80,6 +81,7 @@ void main() {
       expect(find.text('Science & Nature'), findsOneWidget);
       expect(find.text('Hi, Guest 👋'), findsOneWidget);
       expect(find.byType(VoiceCommandButton).hitTestable(), findsOneWidget);
+      expect(find.byTooltip('Notifications').hitTestable(), findsOneWidget);
       expect(find.byType(GameModeTile, skipOffstage: false), findsNWidgets(4));
       for (final title in ['Solo', 'Pass & Play', 'Challenge', 'Custom Pack']) {
         expect(find.text(title, skipOffstage: false), findsOneWidget);
@@ -123,6 +125,45 @@ void main() {
     expect(find.text('General Knowledge'), findsOneWidget);
     expect(find.byType(DailyChallengeCard), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('the bell opens Notifications and Back returns to Home', (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(320, 640));
+    final router = createAppRouter(initialLocation: AppRoutes.home);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      buildTestApp(await testSettingsRepository(), router: router),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      router.namedLocation(AppRoutes.notificationsName),
+      AppRoutes.notifications,
+    );
+    final bell = find.descendant(
+      of: find.byType(HomeHeader),
+      matching: find.byTooltip('Notifications'),
+    );
+    await tester.tap(bell.hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsView), findsOneWidget);
+
+    final unread = find.text('New friend challenge');
+    expect(unread, findsOneWidget);
+    await tester.tap(unread);
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsView), findsOneWidget);
+    expect(find.bySemanticsLabel('Unread notification'), findsNWidgets(2));
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsView), findsNothing);
+    expect(find.byType(HomeView), findsOneWidget);
+    expect(bell.hitTestable(), findsOneWidget);
+    expect(find.byType(VoiceCommandButton).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('voice sheet covers the shell and keeps Profile accessible', (

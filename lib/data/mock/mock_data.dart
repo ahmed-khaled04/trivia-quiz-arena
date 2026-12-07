@@ -1,4 +1,5 @@
 import '../models/answer_record.dart';
+import '../models/app_notification.dart';
 import '../models/category.dart';
 import '../models/category_accuracy.dart';
 import '../models/challenge.dart';
@@ -524,6 +525,39 @@ abstract final class MockData {
       status: ChallengeStatus.expired,
       senderScore: 430,
       direction: ChallengeDirection.received,
+    ),
+  ];
+
+  static final List<AppNotification> notifications = [
+    AppNotification(
+      id: 'notice-challenge-c4',
+      type: AppNotificationType.friendChallengeReceived,
+      title: 'New friend challenge',
+      body: 'PixelPirate challenged you to a Video Games quiz.',
+      timestamp: DateTime.now().subtract(const Duration(minutes: 12)),
+    ),
+    AppNotification(
+      id: 'notice-result-c5',
+      type: AppNotificationType.challengeResultReady,
+      title: 'Challenge result ready',
+      body: 'The final scores from your challenge with NerdAlert are ready.',
+      timestamp: DateTime.now().subtract(const Duration(hours: 2)),
+    ),
+    AppNotification(
+      id: 'notice-daily-challenge',
+      type: AppNotificationType.dailyChallengeReminder,
+      title: 'Daily challenge reminder',
+      body: 'Today’s Science & Nature quiz is ready to play.',
+      timestamp: DateTime.now().subtract(const Duration(hours: 5)),
+      isRead: true,
+    ),
+    AppNotification(
+      id: 'notice-streak',
+      type: AppNotificationType.streakReminder,
+      title: 'Streak reminder',
+      body: 'Play the daily challenge to keep your streak going.',
+      timestamp: DateTime.now().subtract(const Duration(days: 1)),
+      isRead: true,
     ),
   ];
 
