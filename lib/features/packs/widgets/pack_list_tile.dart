@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/theme_context.dart';
+import '../../../core/widgets/info_pill.dart';
+import '../../../core/widgets/tinted_icon_badge.dart';
+import '../../../data/models/question_pack.dart';
+
+/// One row in the packs list: icon, title, description, author and
+/// question count.
+class PackListTile extends StatelessWidget {
+  const PackListTile({
+    super.key,
+    required this.pack,
+    required this.accent,
+    this.onTap,
+  });
+
+  final QuestionPack pack;
+
+  /// Badge colour, from `quizColors.categoryAccents`.
+  final Color accent;
+
+  /// Called when the tile is tapped; null makes the tile read-only.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final spacing = context.spacing;
+    final textTheme = context.textTheme;
+    final count = pack.questions.length;
+
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(spacing.radiusLg),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.all(spacing.smMd),
+          child: Row(
+            children: [
+              TintedIconBadge(
+                icon: Icons.collections_bookmark_rounded,
+                color: accent,
+              ),
+              SizedBox(width: spacing.smMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pack.title,
+                      style: textTheme.titleMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (pack.description.isNotEmpty) ...[
+                      SizedBox(height: spacing.xs),
+                      Text(
+                        pack.description,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    SizedBox(height: spacing.sm),
+                    Wrap(
+                      spacing: spacing.sm,
+                      runSpacing: spacing.xs,
+                      children: [
+                        InfoPill(
+                          icon: Icons.help_outline_rounded,
+                          label:
+                              '$count ${count == 1 ? 'question' : 'questions'}',
+                          color: accent,
+                        ),
+                        InfoPill(
+                          icon: Icons.person_rounded,
+                          label: pack.authorName,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        if (pack.isShared)
+                          InfoPill(
+                            icon: Icons.public_rounded,
+                            label: 'Shared',
+                            color: colors.primary,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null) ...[
+                SizedBox(width: spacing.sm),
+                Icon(Icons.chevron_right_rounded, color: colors.outline),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

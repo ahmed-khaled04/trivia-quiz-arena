@@ -1,0 +1,61 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../data/models/question_pack.dart';
+import '../../../data/repositories/pack_repository.dart';
+
+/// State of the Packs tab: the player's own packs and the shared packs.
+///
+/// Screen-scoped: PacksView creates it and calls [load] once.
+class PacksViewModel extends ChangeNotifier {
+  PacksViewModel(this._packRepository);
+
+  final PackRepository _packRepository;
+
+  bool _isLoading = false;
+  String? _errorMessage;
+  List<QuestionPack> _myPacks = const [];
+  List<QuestionPack> _sharedPacks = const [];
+  bool _disposed = false;
+
+  bool get isLoading => _isLoading;
+
+  /// User-facing error from the last load, or null when it succeeded.
+  String? get errorMessage => _errorMessage;
+
+  /// Packs created by the player.
+  List<QuestionPack> get myPacks => _myPacks;
+
+  /// Packs other players have shared.
+  List<QuestionPack> get sharedPacks => _sharedPacks;
+
+  /// Loads both lists at the same time.
+  Future<void> load() async {
+    _isLoading = true;
+    _errorMessage = null;
+    _notify();
+
+    try {
+      final results = await Future.wait([
+        _packRepository.getMyPacks(),
+        _packRepository.getSharedPacks(),
+      ]);
+      _myPacks = results[0];
+      _sharedPacks = results[1];
+    } catch (_) {
+      _errorMessage = "Couldn't load your packs. Please try again.";
+    } finally {
+      _isLoading = false;
+      _notify();
+    }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

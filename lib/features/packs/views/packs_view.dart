@@ -1,30 +1,148 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/router/app_routes.dart';
-import '../../../core/widgets/placeholder_body.dart';
+import '../../../core/theme/theme_context.dart';
+import '../../../data/models/question_pack.dart';
+import '../view_models/packs_view_model.dart';
+import '../widgets/empty_packs_view.dart';
+import '../widgets/pack_list_tile.dart';
 
-/// Packs tab: the user's question packs (placeholder).
+/// Packs tab: the player's own packs and the packs other players shared,
+/// in two tabs.
 class PacksView extends StatelessWidget {
   const PacksView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Question packs')),
-      body: PlaceholderBody(
-        description: 'Your question packs: create, edit and share.',
-        actions: [
-          PlaceholderAction(
-            'New pack',
-            () => context.push(AppRoutes.packEditFor()),
-            primary: true,
+    return ChangeNotifierProvider(
+      create: (context) => PacksViewModel(context.read())..load(),
+      child: const _PacksScreen(),
+    );
+  }
+}
+
+class _PacksScreen extends StatelessWidget {
+  const _PacksScreen();
+
+  /// Opens the pack editor ([packId] null = new pack) and reloads the lists
+  /// when the player comes back, so saved changes show up.
+  Future<void> _openEditor(BuildContext context, [String? packId]) async {
+    final vm = context.read<PacksViewModel>();
+    await context.push(AppRoutes.packEditFor(packId));
+    await vm.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<PacksViewModel>();
+    final hasData = vm.myPacks.isNotEmpty || vm.sharedPacks.isNotEmpty;
+
+    final Widget body;
+    if (vm.isLoading && !hasData) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (vm.errorMessage != null && !hasData) {
+      body = EmptyPacksView(
+        icon: Icons.cloud_off_rounded,
+        title: 'Something went wrong',
+        message: vm.errorMessage!,
+        actionLabel: 'Try again',
+        onAction: vm.load,
+      );
+    } else {
+      body = TabBarView(
+        children: [
+          _PackList(
+            packs: vm.myPacks,
+            onTap: (pack) => _openEditor(context, pack.id),
+            empty: EmptyPacksView(
+              icon: Icons.collections_bookmark_outlined,
+              title: 'No packs yet',
+              message: 'Create your own questions and play them with friends.',
+              actionLabel: 'Create a pack',
+              onAction: () => _openEditor(context),
+            ),
           ),
-          PlaceholderAction(
-            'Edit sample pack',
-            () => context.push(AppRoutes.packEditFor('sample')),
+          _PackList(
+            packs: vm.sharedPacks,
+            // The pack preview page opens shared packs in a later commit.
+            onTap: null,
+            empty: const EmptyPacksView(
+              icon: Icons.public_off_rounded,
+              title: 'No shared packs',
+              message: 'Packs that other players share will show up here.',
+            ),
           ),
         ],
+      );
+    }
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Question packs'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'My Packs'),
+              Tab(text: 'Shared'),
+            ],
+          ),
+        ),
+        body: body,
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _openEditor(context),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('New pack'),
+        ),
+      ),
+    );
+  }
+}
+
+/// A pull-to-refresh list of packs, or [empty] when there are none.
+class _PackList extends StatelessWidget {
+  const _PackList({
+    required this.packs,
+    required this.onTap,
+    required this.empty,
+  });
+
+  final List<QuestionPack> packs;
+
+  /// Called with the tapped pack; null makes the tiles read-only.
+  final void Function(QuestionPack pack)? onTap;
+  final Widget empty;
+
+  @override
+  Widget build(BuildContext context) {
+    if (packs.isEmpty) return empty;
+
+    final spacing = context.spacing;
+    final accents = context.quizColors.categoryAccents;
+    final vm = context.read<PacksViewModel>();
+
+    return RefreshIndicator(
+      onRefresh: vm.load,
+      child: ListView.separated(
+        // Extra bottom padding so the last tile is not hidden by the button.
+        padding: EdgeInsets.fromLTRB(
+          spacing.md,
+          spacing.md,
+          spacing.md,
+          spacing.xl * 3,
+        ),
+        itemCount: packs.length,
+        separatorBuilder: (_, _) => SizedBox(height: spacing.smMd),
+        itemBuilder: (context, index) {
+          final pack = packs[index];
+          return PackListTile(
+            pack: pack,
+            accent: accents[index % accents.length],
+            onTap: onTap == null ? null : () => onTap!(pack),
+          );
+        },
       ),
     );
   }
