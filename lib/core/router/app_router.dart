@@ -7,6 +7,7 @@ import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_view.dart';
 import '../../features/auth/views/splash_view.dart';
 import '../../features/game/views/game_view.dart';
+import '../../features/game/views/gameplay_preferences_view.dart';
 import '../../features/game_setup/views/game_setup_view.dart';
 import '../../features/game_setup/views/how_to_play_view.dart';
 import '../../features/home/views/home_view.dart';
@@ -121,6 +122,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
             path: 'about',
             name: AppRoutes.aboutName,
             builder: (context, state) => const AboutView(),
+          ),
+          GoRoute(
+            path: 'gameplay',
+            name: AppRoutes.gameplayPreferencesName,
+            builder: (context, state) => const GameplayPreferencesView(),
           ),
         ],
       ),

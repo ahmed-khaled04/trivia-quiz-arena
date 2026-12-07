@@ -104,6 +104,16 @@ class _SettingsViewState extends State<SettingsView> {
                 SizedBox(height: spacing.lg),
                 Card(
                   child: ListTile(
+                    leading: const Icon(Icons.tune_rounded),
+                    title: const Text('Gameplay preferences'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () =>
+                        context.pushNamed(AppRoutes.gameplayPreferencesName),
+                  ),
+                ),
+                SizedBox(height: spacing.sm),
+                Card(
+                  child: ListTile(
                     leading: const Icon(Icons.info_outline_rounded),
                     title: const Text('About'),
                     trailing: const Icon(Icons.chevron_right_rounded),
