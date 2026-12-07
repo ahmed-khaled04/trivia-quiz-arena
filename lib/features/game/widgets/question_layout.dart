@@ -8,6 +8,7 @@ import 'answer_feedback.dart';
 import 'answer_options.dart';
 import 'game_top_bar.dart';
 import 'lifelines_row.dart';
+import 'pause_overlay.dart';
 import 'question_card.dart';
 import 'score_streak_row.dart';
 
@@ -20,6 +21,9 @@ import 'score_streak_row.dart';
 ///   pinned below them; each side scrolls so nothing overflows;
 /// * other wide windows (tablets in either orientation): one column with the
 ///   options in a 2×2 grid and the lifelines / feedback pinned at the bottom.
+///
+/// While the game is paused, a [PauseOverlay] replaces everything below the
+/// top bar.
 class QuestionLayout extends StatelessWidget {
   const QuestionLayout({
     super.key,
@@ -43,6 +47,7 @@ class QuestionLayout extends StatelessWidget {
     final sideBySide =
         size.width > size.height && size.height < Responsive.wideBreakpoint;
     final gap = SizedBox(height: spacing.md);
+    final isPaused = context.select((GameViewModel vm) => vm.isPaused);
 
     final status = const ScoreStreakRow();
     const question = _AnimatedQuestion();
@@ -135,7 +140,20 @@ class QuestionLayout extends StatelessWidget {
         child: Column(
           children: [
             GameTopBar(onClose: onClose),
-            Expanded(child: body),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: isPaused
+                    ? PauseOverlay(
+                        key: const ValueKey('paused'),
+                        onQuit: onClose,
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('question'),
+                        child: body,
+                      ),
+              ),
+            ),
           ],
         ),
       ),
