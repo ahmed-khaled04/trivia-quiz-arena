@@ -42,6 +42,46 @@ ResultsViewModel _party(List<PlayerResult> results) => ResultsViewModel(
 );
 
 void main() {
+  group('share text', () {
+    test('a solo game shows the score, accuracy and best streak', () {
+      final vm = _solo([
+        _player(
+          'You',
+          220,
+          answers: [
+            _record(0, correct: true),
+            _record(1),
+            _record(2, correct: true),
+          ],
+          bestStreak: 1,
+        ),
+      ]);
+      addTearDown(vm.dispose);
+
+      expect(
+        vm.shareText,
+        'Quiz Arena: Science (Easy)\n'
+        'I scored 220 points: 2/3 correct (67%), best streak 1.',
+      );
+    });
+
+    test('pass-and-play lists the winner and every player', () {
+      final vm = _party([
+        _player('Ann', 40, answers: [_record(0)]),
+        _player('Bob', 90, answers: [_record(0, correct: true)]),
+      ]);
+      addTearDown(vm.dispose);
+
+      expect(
+        vm.shareText,
+        'Quiz Arena: Science (Easy)\n'
+        'Bob wins!\n'
+        '1. Bob: 90 points (1/1 correct)\n'
+        '2. Ann: 40 points (0/1 correct)',
+      );
+    });
+  });
+
   group('player stats', () {
     test('accuracy is correct answers over resolved questions', () {
       final vm = _solo([
