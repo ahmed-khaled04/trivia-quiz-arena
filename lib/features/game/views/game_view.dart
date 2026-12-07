@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/game/game_engine.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
+import '../../../core/widgets/voice_command_button.dart';
 import '../view_models/game_view_model.dart';
 import '../widgets/game_status_views.dart';
 import '../widgets/question_layout.dart';
@@ -67,6 +68,7 @@ class _GameViewState extends State<GameView> {
       ),
     );
 
+    const voiceButton = VoiceCommandButton();
     final Widget body = switch (phase) {
       _ when !hasGame && isLoading => const Center(
         key: ValueKey('game-loading'),
@@ -79,6 +81,7 @@ class _GameViewState extends State<GameView> {
       GamePhase.betweenTurns => _WithCloseButton(
         key: const ValueKey('between-turns'),
         onClose: () => _onClose(context),
+        trailing: voiceButton,
         child: PassThePhoneView(
           nextPlayerName: handOver!.next,
           previousPlayerName: handOver.previous,
@@ -94,7 +97,13 @@ class _GameViewState extends State<GameView> {
         key: const ValueKey('playing'),
         onClose: () => _onClose(context),
         onNext: () => _next(context),
+        trailing: voiceButton,
       ),
+    };
+
+    final hasHeader = switch (phase) {
+      GamePhase.setup || GamePhase.playing || GamePhase.betweenTurns => true,
+      _ => false,
     };
 
     return PopScope(
@@ -105,6 +114,12 @@ class _GameViewState extends State<GameView> {
         if (!didPop) _onClose(context);
       },
       child: Scaffold(
+        appBar: hasHeader
+            ? null
+            : AppBar(
+                automaticallyImplyLeading: false,
+                actions: const [voiceButton],
+              ),
         body: SafeArea(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
@@ -163,10 +178,12 @@ class _WithCloseButton extends StatelessWidget {
   const _WithCloseButton({
     super.key,
     required this.onClose,
+    required this.trailing,
     required this.child,
   });
 
   final VoidCallback onClose;
+  final Widget trailing;
   final Widget child;
 
   @override
@@ -176,10 +193,16 @@ class _WithCloseButton extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.all(context.spacing.sm),
-          child: IconButton(
-            onPressed: onClose,
-            tooltip: 'Quit game',
-            icon: const Icon(Icons.close_rounded),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                onPressed: onClose,
+                tooltip: 'Quit game',
+                icon: const Icon(Icons.close_rounded),
+              ),
+              trailing,
+            ],
           ),
         ),
         Expanded(child: child),

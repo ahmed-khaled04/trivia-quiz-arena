@@ -7,16 +7,20 @@ import '../../data/models/game_mode.dart';
 abstract final class AppRoutes {
   // Full-screen routes (outside the bottom-nav shell).
   static const splash = '/splash';
+  static const onboarding = '/onboarding';
   static const login = '/login';
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
   static const setup = '/setup';
+  static const howToPlay = '$setup/how-to-play';
   static const game = '/game';
   static const results = '/results';
   static const packEdit = '/packs/edit';
   static const packPreview = '/packs/preview';
   static const settings = '/settings';
-  static const gameplayPreferences = '/settings/gameplay';
+  static const about = '$settings/about';
+  static const gameplayPreferences = '$settings/gameplay';
+  static const notifications = '/notifications';
 
   // Shell tabs.
   static const home = '/home';
@@ -26,16 +30,20 @@ abstract final class AppRoutes {
 
   // Route names.
   static const splashName = 'splash';
+  static const onboardingName = 'onboarding';
   static const loginName = 'login';
   static const registerName = 'register';
   static const forgotPasswordName = 'forgotPassword';
   static const setupName = 'setup';
+  static const howToPlayName = 'howToPlay';
   static const gameName = 'game';
   static const resultsName = 'results';
   static const packEditName = 'packEdit';
   static const packPreviewName = 'packPreview';
   static const settingsName = 'settings';
+  static const aboutName = 'about';
   static const gameplayPreferencesName = 'gameplayPreferences';
+  static const notificationsName = 'notifications';
   static const homeName = 'home';
   static const leaderboardName = 'leaderboard';
   static const packsName = 'packs';

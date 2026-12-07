@@ -11,6 +11,7 @@ class HomeHeader extends StatelessWidget {
     required this.initial,
     required this.totalScore,
     this.onAvatarTap,
+    this.trailing,
   });
 
   final String name;
@@ -19,6 +20,7 @@ class HomeHeader extends StatelessWidget {
 
   /// Called when the avatar is tapped (opens the profile).
   final VoidCallback? onAvatarTap;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +28,7 @@ class HomeHeader extends StatelessWidget {
     final spacing = context.spacing;
     final textTheme = context.textTheme;
 
-    return Row(
+    Widget greeting(Widget? actions) => Row(
       children: [
         Tooltip(
           message: 'Profile',
@@ -74,7 +76,25 @@ class HomeHeader extends StatelessWidget {
           textStyle: textTheme.titleSmall,
           semanticsLabel: '$totalScore points',
         ),
+        ?actions,
       ],
+    );
+
+    final actions = trailing;
+    if (actions == null) return greeting(null);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep room for the greeting and score when the header is narrow.
+        if (constraints.maxWidth >= 360) return greeting(actions);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            greeting(null),
+            Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+          ],
+        );
+      },
     );
   }
 

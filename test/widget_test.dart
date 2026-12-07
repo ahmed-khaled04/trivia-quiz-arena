@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/router/app_router.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/auth/view_models/auth_view_model.dart';
 import 'package:quiz_arena/features/auth/views/login_view.dart';
 import 'package:quiz_arena/features/auth/views/splash_view.dart';
+import 'package:quiz_arena/features/home/views/home_view.dart';
+import 'package:quiz_arena/features/onboarding/views/onboarding_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fake_auth_repository.dart';
 import 'helpers/test_app.dart';
 
 /// Counts how often the splash asks whether a session exists; the splash
@@ -38,9 +43,11 @@ void main() {
     setWindowSize(tester, const Size(400, 800));
     // Provider creates the view-model lazily, on the splash's first read.
     _CountingAuthViewModel? auth;
+    final settings = await testSettingsRepository();
+    await settings.markOnboardingSeen();
     await tester.pumpWidget(
       buildTestApp(
-        await testSettingsRepository(),
+        settings,
         createAuthViewModel: (repository) =>
             auth = _CountingAuthViewModel(repository),
       ),
@@ -73,7 +80,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('splash -> login -> guest opens the home tab with a bottom bar', (
+  testWidgets('first launch goes through onboarding and login to guest Home', (
     tester,
   ) async {
     setWindowSize(tester, const Size(400, 800));
@@ -81,12 +88,106 @@ void main() {
 
     await tester.pump(SplashView.duration);
     await tester.pumpAndSettle();
+    expect(find.byType(OnboardingView), findsOneWidget);
+    expect(find.byType(LoginView), findsNothing);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Skip'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginView), findsOneWidget);
     await tester.ensureVisible(find.text('Continue as guest'));
     await tester.tap(find.text('Continue as guest'));
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
+  });
+
+  testWidgets('incomplete onboarding returns on restart until it is saved', (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(400, 800));
+    final settings = await testSettingsRepository();
+    await tester.pumpWidget(buildTestApp(settings));
+
+    await tester.pump(const Duration(seconds: 1));
+    tester.view.physicalSize = const Size(800, 400);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(SplashView), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingView), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Next'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Page 2 of 3'), findsOneWidget);
+    expect(settings.hasSeenOnboarding(), isFalse);
+
+    final reopened = await _reloadSettings(tester);
+    await tester.pumpWidget(buildTestApp(reopened));
+    await tester.pump(SplashView.duration);
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingView), findsOneWidget);
+    expect(find.bySemanticsLabel('Page 1 of 3'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Skip'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginView), findsOneWidget);
+    expect(reopened.hasSeenOnboarding(), isTrue);
+
+    final completed = await _reloadSettings(tester);
+    await tester.pumpWidget(buildTestApp(completed));
+    await tester.pump(SplashView.duration);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginView), findsOneWidget);
+    expect(find.byType(OnboardingView), findsNothing);
+  });
+
+  for (final player in [FakeAuthRepository.player, FakeAuthRepository.guest]) {
+    testWidgets('returning ${player.nickname} goes from Splash to Home', (
+      tester,
+    ) async {
+      final settings = await testSettingsRepository();
+      await settings.markOnboardingSeen();
+      final auth = FakeAuthRepository(initialPlayer: player);
+      await tester.pumpWidget(buildTestApp(settings, authRepository: auth));
+      await tester.pump(SplashView.duration);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomeView), findsOneWidget);
+      expect(find.byType(OnboardingView), findsNothing);
+      expect(auth.currentPlayer, player);
+    });
+  }
+
+  testWidgets('signing out keeps onboarding completed on restart', (
+    tester,
+  ) async {
+    final settings = await testSettingsRepository();
+    await settings.markOnboardingSeen();
+    final auth = FakeAuthRepository(initialPlayer: FakeAuthRepository.player);
+    late AuthViewModel viewModel;
+    await tester.pumpWidget(
+      buildTestApp(
+        settings,
+        authRepository: auth,
+        createAuthViewModel: (repository) =>
+            viewModel = AuthViewModel(repository),
+      ),
+    );
+    await tester.pump(SplashView.duration);
+    await tester.pumpAndSettle();
+
+    expect(await viewModel.signOut(), isTrue);
+    expect(settings.hasSeenOnboarding(), isTrue);
+
+    final reopened = await _reloadSettings(tester);
+    await tester.pumpWidget(buildTestApp(reopened, authRepository: auth));
+    await tester.pump(SplashView.duration);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginView), findsOneWidget);
+    expect(find.byType(OnboardingView), findsNothing);
+    expect(reopened.hasSeenOnboarding(), isTrue);
   });
 
   testWidgets('wide layout uses a navigation rail and keeps the tab', (
@@ -145,4 +246,11 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+Future<SettingsRepository> _reloadSettings(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  return SharedPrefsSettingsRepository(prefs);
 }
