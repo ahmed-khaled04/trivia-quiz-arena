@@ -120,13 +120,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(tester.getSize(find.byType(ListView)).width, 320);
     final streak = find.widgetWithText(SwitchListTile, 'Streak reminders');
     expect(streak.hitTestable(), findsNothing);
 
-    final scrollable = find.byWidgetPredicate(
-      (widget) =>
-          widget is Scrollable && widget.axisDirection == AxisDirection.down,
-    );
+    final scrollable = _settingsScrollable;
     final position = tester.state<ScrollableState>(scrollable).position;
     expect(position.maxScrollExtent, greaterThan(0));
     await tester.scrollUntilVisible(streak, 150, scrollable: scrollable);
@@ -139,4 +137,116 @@ void main() {
     expect(tester.widget<SwitchListTile>(streak).value, isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('tablet Settings centers a 600 dp column in either orientation', (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(900, 1200));
+    final router = createAppRouter(initialLocation: AppRoutes.settings);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      buildTestApp(await testSettingsRepository(), router: router),
+    );
+    await tester.pumpAndSettle();
+
+    final list = find.byType(ListView);
+    expect(tester.getSize(list).width, 600);
+    expect(tester.getCenter(list).dx, 450);
+
+    tester.view.physicalSize = const Size(1200, 900);
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(list).width, 600);
+    expect(tester.getCenter(list).dx, 600);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'phone rotation preserves Settings and keeps landscape scrollable',
+    (tester) async {
+      setWindowSize(tester, const Size(390, 820));
+      final router = createAppRouter(initialLocation: AppRoutes.settings);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        buildTestApp(await testSettingsRepository(), router: router),
+      );
+      await tester.pumpAndSettle();
+
+      final dropdown = find.byType(DropdownMenu<SettingsLanguage>);
+      final languageField = find.descendant(
+        of: dropdown,
+        matching: find.byType(TextField),
+      );
+      await tester.tap(languageField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Arabic').hitTestable());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Challenge notifications'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Daily challenge reminders'));
+      await tester.pumpAndSettle();
+      final darkTheme = find.text('Dark');
+      await tester.ensureVisible(darkTheme);
+      await tester.tap(darkTheme.hitTestable());
+      await tester.pumpAndSettle();
+
+      void expectLanguageAndTheme() {
+        expect(
+          tester.widget<TextField>(languageField).controller!.text,
+          'Arabic',
+        );
+        expect(
+          Theme.of(tester.element(find.byType(SettingsView))).brightness,
+          Brightness.dark,
+        );
+      }
+
+      void expectNotificationChoices() {
+        expect(
+          tester
+              .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+              .map((tile) => tile.value),
+          [true, false, true, false],
+        );
+      }
+
+      final list = find.byType(ListView);
+      final streak = find.widgetWithText(SwitchListTile, 'Streak reminders');
+      expectLanguageAndTheme();
+      expectNotificationChoices();
+
+      tester.view.physicalSize = const Size(820, 390);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(list).width, 600);
+      expect(tester.getCenter(list).dx, 410);
+      expectLanguageAndTheme();
+      expectNotificationChoices();
+
+      tester.view.physicalSize = const Size(560, 320);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(list).width, 560);
+      expectLanguageAndTheme();
+      await tester.scrollUntilVisible(
+        streak,
+        120,
+        scrollable: _settingsScrollable,
+      );
+      await tester.pumpAndSettle();
+      expect(streak.hitTestable(), findsOneWidget);
+      expectNotificationChoices();
+
+      tester.view.physicalSize = const Size(390, 820);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(list).width, 390);
+      expectLanguageAndTheme();
+      expectNotificationChoices();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
+
+Finder get _settingsScrollable => find.byWidgetPredicate(
+  (widget) =>
+      widget is Scrollable && widget.axisDirection == AxisDirection.down,
+);
