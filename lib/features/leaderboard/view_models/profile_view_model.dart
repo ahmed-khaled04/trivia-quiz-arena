@@ -1,18 +1,21 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/models/category_accuracy.dart';
+import '../../../data/models/challenge.dart';
 import '../../../data/models/player.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/challenge_repository.dart';
 import '../../../data/repositories/player_stats_repository.dart';
 
 /// State of the Profile tab: the signed-in player's nickname, lifetime
-/// stats and accuracy per category.
+/// stats, accuracy per category and friend challenges.
 ///
 /// Screen-scoped: ProfileView creates it and calls [load] once.
 class ProfileViewModel extends ChangeNotifier {
   ProfileViewModel({
     required this._authRepository,
     required this._statsRepository,
+    required this._challengeRepository,
   });
 
   /// Name shown when nobody is signed in.
@@ -20,12 +23,15 @@ class ProfileViewModel extends ChangeNotifier {
 
   final AuthRepository _authRepository;
   final PlayerStatsRepository _statsRepository;
+  final ChallengeRepository _challengeRepository;
 
   Player? _player;
   bool _isLoading = false;
   String? _errorMessage;
   bool _hasLoaded = false;
   List<CategoryAccuracy> _categoryAccuracy = const [];
+  List<Challenge> _sentChallenges = const [];
+  List<Challenge> _receivedChallenges = const [];
   Future<void>? _pendingLoad;
   bool _disposed = false;
 
@@ -59,6 +65,12 @@ class ProfileViewModel extends ChangeNotifier {
   /// question in.
   List<CategoryAccuracy> get categoryAccuracy => _categoryAccuracy;
 
+  /// Challenges the player sent to friends, newest first.
+  List<Challenge> get sentChallenges => _sentChallenges;
+
+  /// Challenges friends sent to the player, newest first.
+  List<Challenge> get receivedChallenges => _receivedChallenges;
+
   /// Loads the player and their stats. Calls made while a load is running
   /// share that load instead of starting another one.
   Future<void> load() => _pendingLoad ??= _load().whenComplete(() {
@@ -74,10 +86,18 @@ class ProfileViewModel extends ChangeNotifier {
     _notify();
 
     try {
-      final accuracy = await _statsRepository.getCategoryAccuracy();
+      // The three requests run at the same time; if any fails, the whole
+      // load fails and the catch below reports it.
+      final (accuracy, sent, received) = await (
+        _statsRepository.getCategoryAccuracy(),
+        _challengeRepository.getSentChallenges(),
+        _challengeRepository.getReceivedChallenges(),
+      ).wait;
       _categoryAccuracy = List.unmodifiable(
         accuracy.where((category) => category.total > 0),
       );
+      _sentChallenges = _newestFirst(sent);
+      _receivedChallenges = _newestFirst(received);
       _hasLoaded = true;
     } catch (_) {
       // Keep whatever was shown before; only report the failure.
@@ -87,6 +107,11 @@ class ProfileViewModel extends ChangeNotifier {
       _notify();
     }
   }
+
+  static List<Challenge> _newestFirst(List<Challenge> challenges) =>
+      List.unmodifiable(
+        [...challenges]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+      );
 
   void _notify() {
     if (!_disposed) notifyListeners();

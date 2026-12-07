@@ -5,13 +5,16 @@ import 'package:provider/provider.dart';
 import 'package:quiz_arena/core/router/app_router.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
+import 'package:quiz_arena/data/mock/mock_challenge_repository.dart';
 import 'package:quiz_arena/data/models/category_accuracy.dart';
 import 'package:quiz_arena/data/models/match_result.dart';
 import 'package:quiz_arena/data/models/player.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
+import 'package:quiz_arena/data/repositories/challenge_repository.dart';
 import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/accuracy_chart.dart';
+import 'package:quiz_arena/features/leaderboard/widgets/challenge_tile.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
 
 import '../../helpers/fake_auth_repository.dart';
@@ -62,6 +65,7 @@ Future<void> _openWithStats(
           value: FakeAuthRepository(initialPlayer: _player),
         ),
         Provider<PlayerStatsRepository>.value(value: stats),
+        Provider<ChallengeRepository>(create: (_) => MockChallengeRepository()),
       ],
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
     ),
@@ -155,5 +159,18 @@ void main() {
     expect(stats.loads, 2);
     expect(find.text('Try again'), findsNothing);
     expect(find.byType(BarChart), findsOneWidget);
+  });
+
+  testWidgets('lists received and sent challenges', (tester) async {
+    setWindowSize(tester, const Size(390, 844));
+    await _openProfile(tester, _player);
+
+    // From the mock repository: PixelPirate's pending challenge is the
+    // newest received one.
+    await tester.scrollUntilVisible(find.text('From PixelPirate'), 300);
+    expect(find.text('Your turn'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('To TriviaQueen'), 300);
+    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.byType(ChallengeTile), findsWidgets);
   });
 }

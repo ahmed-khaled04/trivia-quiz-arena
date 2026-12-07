@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/data/models/category_accuracy.dart';
+import 'package:quiz_arena/data/models/challenge.dart';
+import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/match_result.dart';
 import 'package:quiz_arena/data/models/player.dart';
+import 'package:quiz_arena/data/repositories/challenge_repository.dart';
 import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/features/leaderboard/view_models/profile_view_model.dart';
 
@@ -48,12 +51,57 @@ class _FakeStatsRepository implements PlayerStatsRepository {
   Future<void> saveMatch(MatchResult result) async {}
 }
 
+Challenge _challenge(String id, int daysAgo, {bool received = false}) =>
+    Challenge(
+      id: id,
+      fromNickname: received ? 'Friend' : 'QuizNinja',
+      toNickname: received ? 'QuizNinja' : 'Friend',
+      category: 'History',
+      difficulty: Difficulty.easy,
+      questionCount: 5,
+      createdAt: DateTime(2026, 12, 10 - daysAgo),
+      status: ChallengeStatus.pending,
+      senderScore: 500,
+      direction: received
+          ? ChallengeDirection.received
+          : ChallengeDirection.sent,
+    );
+
+/// Answers instantly (oldest first, to check sorting); throws while [fail]
+/// is set.
+class _FakeChallengeRepository implements ChallengeRepository {
+  bool fail = false;
+
+  @override
+  Future<List<Challenge>> getSentChallenges() async {
+    if (fail) throw Exception('offline');
+    return [_challenge('s-old', 5), _challenge('s-new', 1)];
+  }
+
+  @override
+  Future<List<Challenge>> getReceivedChallenges() async {
+    if (fail) throw Exception('offline');
+    return [_challenge('r1', 2, received: true)];
+  }
+
+  @override
+  Future<Challenge> sendChallenge({
+    required String toNickname,
+    required String category,
+    required Difficulty difficulty,
+    required int questionCount,
+    required int senderScore,
+  }) => throw UnimplementedError();
+}
+
 ProfileViewModel _vm({
   Player? player = _player,
   PlayerStatsRepository? stats,
+  ChallengeRepository? challenges,
 }) => ProfileViewModel(
   authRepository: FakeAuthRepository(initialPlayer: player),
   statsRepository: stats ?? _FakeStatsRepository(),
+  challengeRepository: challenges ?? _FakeChallengeRepository(),
 );
 
 void main() {
@@ -191,6 +239,26 @@ void main() {
       await Future.wait([vm.load(), vm.load()]);
 
       expect(stats.loads, 1);
+    });
+  });
+
+  group('challenges', () {
+    test('loads sent and received challenges, newest first', () async {
+      final vm = _vm();
+
+      await vm.load();
+
+      expect(vm.sentChallenges.map((c) => c.id), ['s-new', 's-old']);
+      expect(vm.receivedChallenges.map((c) => c.id), ['r1']);
+    });
+
+    test('a failed challenge load reports an error', () async {
+      final vm = _vm(challenges: _FakeChallengeRepository()..fail = true);
+
+      await vm.load();
+
+      expect(vm.hasData, isFalse);
+      expect(vm.errorMessage, isNotNull);
     });
   });
 }

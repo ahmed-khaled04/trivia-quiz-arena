@@ -6,11 +6,12 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../view_models/profile_view_model.dart';
 import '../widgets/accuracy_chart.dart';
+import '../widgets/challenges_section.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_stats_row.dart';
 
-/// Profile tab: the player's nickname, lifetime stats and accuracy per
-/// category, with a link to Settings.
+/// Profile tab: the player's nickname, lifetime stats, accuracy per
+/// category and friend challenges, with a link to Settings.
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
 
@@ -20,6 +21,7 @@ class ProfileView extends StatelessWidget {
       create: (context) => ProfileViewModel(
         authRepository: context.read(),
         statsRepository: context.read(),
+        challengeRepository: context.read(),
       )..load(),
       child: const _ProfileScreen(),
     );
@@ -61,21 +63,27 @@ class _ProfileScreen extends StatelessWidget {
               bestStreakDays: vm.bestStreakDays,
             ),
             SizedBox(height: spacing.lg),
-            _Section(title: 'Accuracy by category', child: _accuracy(vm)),
+            if (vm.hasData) ...[
+              _Section(
+                title: 'Accuracy by category',
+                child: AccuracyChart(categories: vm.categoryAccuracy),
+              ),
+              SizedBox(height: spacing.lg),
+              _Section(
+                title: 'Challenges',
+                child: ChallengesSection(
+                  received: vm.receivedChallenges,
+                  sent: vm.sentChallenges,
+                ),
+              ),
+            ] else if (vm.errorMessage != null && !vm.isLoading)
+              _SectionError(message: vm.errorMessage!, onRetry: vm.load)
+            else
+              const _SectionLoading(),
           ],
         ),
       ),
     );
-  }
-
-  /// The chart, or its loading / error state before the first load.
-  Widget _accuracy(ProfileViewModel vm) {
-    if (vm.hasData) return AccuracyChart(categories: vm.categoryAccuracy);
-    final error = vm.errorMessage;
-    if (error != null && !vm.isLoading) {
-      return _SectionError(message: error, onRetry: vm.load);
-    }
-    return const _SectionLoading();
   }
 }
 
