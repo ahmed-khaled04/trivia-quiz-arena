@@ -1,13 +1,16 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/models/gameplay_prefs.dart';
+import '../../../data/repositories/settings_repository.dart';
 
-/// State of the Gameplay Preferences page.
+/// State of the Gameplay Preferences page. Every change is saved at once.
 ///
 /// Screen-scoped: GameplayPreferencesView creates it.
 class GameplayPreferencesViewModel extends ChangeNotifier {
-  GameplayPreferencesViewModel({this._prefs = const GameplayPrefs()});
+  GameplayPreferencesViewModel(this._repository)
+    : _prefs = _repository.loadGameplayPrefs();
 
+  final SettingsRepository _repository;
   GameplayPrefs _prefs;
 
   GameplayPrefs get prefs => _prefs;
@@ -29,5 +32,6 @@ class GameplayPreferencesViewModel extends ChangeNotifier {
   void _update(GameplayPrefs prefs) {
     _prefs = prefs;
     notifyListeners();
+    _repository.saveGameplayPrefs(prefs);
   }
 }

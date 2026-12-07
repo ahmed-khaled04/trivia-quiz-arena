@@ -12,6 +12,7 @@ import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 import 'package:quiz_arena/features/game_setup/views/game_setup_view.dart';
 import 'package:quiz_arena/features/game_setup/widgets/category_chip.dart';
@@ -140,6 +141,9 @@ Future<GoRouter> _pump(
       providers: [
         Provider<QuizRepository>.value(value: setup.FakeQuizRepository()),
         Provider<PackRepository>.value(value: setup.FakePackRepository()),
+        Provider<SettingsRepository>.value(
+          value: setup.FakeSettingsRepository(),
+        ),
         ChangeNotifierProvider<GameViewModel>.value(value: vm),
       ],
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),

@@ -13,7 +13,7 @@ class GameplayPreferencesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => GameplayPreferencesViewModel(),
+      create: (context) => GameplayPreferencesViewModel(context.read()),
       child: const _PreferencesScreen(),
     );
   }

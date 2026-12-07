@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/gameplay_prefs.dart';
+
 /// Stores the user's app settings on the device.
 abstract interface class SettingsRepository {
   /// The saved theme mode, or [ThemeMode.system] if none was saved yet.
   ThemeMode loadThemeMode();
 
   Future<void> saveThemeMode(ThemeMode mode);
+
+  /// The saved gameplay preferences, or the defaults if none were saved.
+  GameplayPrefs loadGameplayPrefs();
+
+  Future<void> saveGameplayPrefs(GameplayPrefs prefs);
 }
 
 class SharedPrefsSettingsRepository implements SettingsRepository {
   SharedPrefsSettingsRepository(this._prefs);
 
   static const _themeModeKey = 'theme_mode';
+  static const _secondsKey = 'gameplay_seconds_per_question';
+  static const _showCorrectKey = 'gameplay_show_correct_answer';
+  static const _vibrateKey = 'gameplay_vibrate_on_answer';
 
   final SharedPreferences _prefs;
 
@@ -28,5 +38,27 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
   @override
   Future<void> saveThemeMode(ThemeMode mode) async {
     await _prefs.setString(_themeModeKey, mode.name);
+  }
+
+  @override
+  GameplayPrefs loadGameplayPrefs() {
+    const defaults = GameplayPrefs();
+    final seconds = _prefs.getInt(_secondsKey);
+    return GameplayPrefs(
+      // A value that is no longer offered falls back to the default.
+      secondsPerQuestion: GameplayPrefs.secondsOptions.contains(seconds)
+          ? seconds!
+          : defaults.secondsPerQuestion,
+      showCorrectAnswer:
+          _prefs.getBool(_showCorrectKey) ?? defaults.showCorrectAnswer,
+      vibrateOnAnswer: _prefs.getBool(_vibrateKey) ?? defaults.vibrateOnAnswer,
+    );
+  }
+
+  @override
+  Future<void> saveGameplayPrefs(GameplayPrefs prefs) async {
+    await _prefs.setInt(_secondsKey, prefs.secondsPerQuestion);
+    await _prefs.setBool(_showCorrectKey, prefs.showCorrectAnswer);
+    await _prefs.setBool(_vibrateKey, prefs.vibrateOnAnswer);
   }
 }

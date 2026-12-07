@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:quiz_arena/core/game/game_config.dart';
 import 'package:quiz_arena/data/models/category.dart';
 import 'package:quiz_arena/data/models/daily_challenge.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
+import 'package:quiz_arena/data/models/gameplay_prefs.dart';
 import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/models/question_pack.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 
 const testCategories = [
@@ -121,4 +124,23 @@ class FakeGameViewModel extends ChangeNotifier implements GameViewModel {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Keeps settings in memory; starts with the default gameplay preferences.
+class FakeSettingsRepository implements SettingsRepository {
+  GameplayPrefs gameplayPrefs = const GameplayPrefs();
+  ThemeMode themeMode = ThemeMode.system;
+
+  @override
+  ThemeMode loadThemeMode() => themeMode;
+
+  @override
+  Future<void> saveThemeMode(ThemeMode mode) async => themeMode = mode;
+
+  @override
+  GameplayPrefs loadGameplayPrefs() => gameplayPrefs;
+
+  @override
+  Future<void> saveGameplayPrefs(GameplayPrefs prefs) async =>
+      gameplayPrefs = prefs;
 }

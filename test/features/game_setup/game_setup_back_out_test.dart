@@ -16,6 +16,7 @@ import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 import 'package:quiz_arena/features/game_setup/views/game_setup_view.dart';
 
@@ -100,6 +101,7 @@ void main() {
         providers: [
           Provider<QuizRepository>.value(value: quiz),
           Provider<PackRepository>.value(value: FakePackRepository()),
+          Provider<SettingsRepository>.value(value: FakeSettingsRepository()),
           ChangeNotifierProvider<GameViewModel>.value(value: game),
         ],
         child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),

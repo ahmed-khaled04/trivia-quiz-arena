@@ -9,6 +9,7 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../data/models/game_mode.dart';
+import '../../../data/repositories/settings_repository.dart';
 import '../../game/view_models/game_view_model.dart';
 import '../view_models/game_setup_view_model.dart';
 import '../widgets/category_section.dart';
@@ -43,6 +44,7 @@ class GameSetupView extends StatelessWidget {
         quizRepository: context.read(),
         packRepository: context.read(),
         initialConfig: initialConfig,
+        gameplayPrefs: context.read<SettingsRepository>().loadGameplayPrefs(),
       )..load(),
       child: _GameSetupScreen(mode: mode),
     );

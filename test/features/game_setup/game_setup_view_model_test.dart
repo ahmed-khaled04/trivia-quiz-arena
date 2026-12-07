@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/game/game_config.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
+import 'package:quiz_arena/data/models/gameplay_prefs.dart';
 import 'package:quiz_arena/features/game_setup/view_models/game_setup_view_model.dart';
 
 import 'setup_fakes.dart';
@@ -18,6 +19,27 @@ GameSetupViewModel _vm(
 
 void main() {
   _initialConfigTests();
+
+  test('buildConfig applies the gameplay preferences', () {
+    final vm = GameSetupViewModel(
+      mode: GameMode.solo,
+      quizRepository: FakeQuizRepository(),
+      packRepository: FakePackRepository(),
+      gameplayPrefs: const GameplayPrefs(
+        secondsPerQuestion: 10,
+        showCorrectAnswer: false,
+        vibrateOnAnswer: false,
+      ),
+    );
+    addTearDown(vm.dispose);
+
+    final config = vm.buildConfig(const []);
+
+    expect(config.secondsPerQuestion, 10);
+    expect(config.rules.questionDuration, const Duration(seconds: 10));
+    expect(config.showCorrectAnswer, isFalse);
+    expect(config.vibrateOnAnswer, isFalse);
+  });
 
   group('loading', () {
     test('loads categories with a loading state', () async {
