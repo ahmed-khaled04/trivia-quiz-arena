@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../data/models/settings_preferences.dart';
@@ -97,6 +99,15 @@ class _SettingsViewState extends State<SettingsView> {
                           },
                         ),
                     ],
+                  ),
+                ),
+                SizedBox(height: spacing.lg),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.info_outline_rounded),
+                    title: const Text('About'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.pushNamed(AppRoutes.aboutName),
                   ),
                 ),
               ],
