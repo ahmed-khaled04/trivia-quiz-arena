@@ -49,6 +49,34 @@ class PacksViewModel extends ChangeNotifier {
     }
   }
 
+  /// Deletes one of the player's packs. Returns true when it worked.
+  Future<bool> deletePack(String id) async {
+    try {
+      await _packRepository.deletePack(id);
+      _myPacks = [
+        for (final pack in _myPacks)
+          if (pack.id != id) pack,
+      ];
+      _notify();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Shares one of the player's packs with everyone. Returns true when it
+  /// worked.
+  Future<bool> sharePack(String id) async {
+    try {
+      final shared = await _packRepository.sharePack(id);
+      _myPacks = [for (final pack in _myPacks) pack.id == id ? shared : pack];
+      _notify();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }

@@ -13,6 +13,8 @@ class PackListTile extends StatelessWidget {
     required this.pack,
     required this.accent,
     this.onTap,
+    this.onShare,
+    this.onDelete,
   });
 
   final QuestionPack pack;
@@ -22,6 +24,11 @@ class PackListTile extends StatelessWidget {
 
   /// Called when the tile is tapped; null makes the tile read-only.
   final VoidCallback? onTap;
+
+  /// Share and delete actions, shown in a menu on the player's own packs.
+  /// Leave both null to hide the menu.
+  final VoidCallback? onShare;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +103,13 @@ class PackListTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onTap != null) ...[
+              if (onShare != null || onDelete != null)
+                _PackMenu(
+                  // A pack that is already shared can't be shared again.
+                  onShare: pack.isShared ? null : onShare,
+                  onDelete: onDelete,
+                )
+              else if (onTap != null) ...[
                 SizedBox(width: spacing.sm),
                 Icon(Icons.chevron_right_rounded, color: colors.outline),
               ],
@@ -104,6 +117,53 @@ class PackListTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+enum _PackAction { share, delete }
+
+/// The "more" menu on one of the player's own packs.
+class _PackMenu extends StatelessWidget {
+  const _PackMenu({required this.onShare, required this.onDelete});
+
+  final VoidCallback? onShare;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<_PackAction>(
+      tooltip: 'Pack options',
+      onSelected: (action) => switch (action) {
+        _PackAction.share => onShare?.call(),
+        _PackAction.delete => onDelete?.call(),
+      },
+      itemBuilder: (context) => [
+        if (onShare != null)
+          const PopupMenuItem(
+            value: _PackAction.share,
+            child: ListTile(
+              leading: Icon(Icons.share_rounded),
+              title: Text('Share'),
+            ),
+          ),
+        if (onDelete != null)
+          PopupMenuItem(
+            value: _PackAction.delete,
+            child: ListTile(
+              leading: Icon(
+                Icons.delete_outline_rounded,
+                color: context.colors.error,
+              ),
+              title: Text(
+                'Delete',
+                style: context.textTheme.bodyLarge?.copyWith(
+                  color: context.colors.error,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

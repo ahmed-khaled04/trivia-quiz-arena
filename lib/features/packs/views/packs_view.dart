@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../data/models/question_pack.dart';
 import '../view_models/packs_view_model.dart';
 import '../widgets/empty_packs_view.dart';
@@ -34,6 +35,51 @@ class _PacksScreen extends StatelessWidget {
     await vm.load();
   }
 
+  Future<void> _sharePack(BuildContext context, QuestionPack pack) async {
+    final vm = context.read<PacksViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Share "${pack.title}"?',
+      message: 'Every player will be able to see and play this pack.',
+      confirmLabel: 'Share',
+    );
+    if (!confirmed) return;
+
+    final ok = await vm.sharePack(pack.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok ? '"${pack.title}" is now shared.' : "Couldn't share the pack.",
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deletePack(BuildContext context, QuestionPack pack) async {
+    final vm = context.read<PacksViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete "${pack.title}"?',
+      message: 'The pack and its questions will be removed for good.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!confirmed) return;
+
+    final ok = await vm.deletePack(pack.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok ? '"${pack.title}" was deleted.' : "Couldn't delete the pack.",
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<PacksViewModel>();
@@ -56,6 +102,8 @@ class _PacksScreen extends StatelessWidget {
           _PackList(
             packs: vm.myPacks,
             onTap: (pack) => _openEditor(context, pack.id),
+            onShare: (pack) => _sharePack(context, pack),
+            onDelete: (pack) => _deletePack(context, pack),
             empty: EmptyPacksView(
               icon: Icons.collections_bookmark_outlined,
               title: 'No packs yet',
@@ -107,6 +155,8 @@ class _PackList extends StatelessWidget {
     required this.packs,
     required this.onTap,
     required this.empty,
+    this.onShare,
+    this.onDelete,
   });
 
   final List<QuestionPack> packs;
@@ -114,6 +164,10 @@ class _PackList extends StatelessWidget {
   /// Called with the tapped pack; null makes the tiles read-only.
   final void Function(QuestionPack pack)? onTap;
   final Widget empty;
+
+  /// Menu actions for the player's own packs; null hides them.
+  final void Function(QuestionPack pack)? onShare;
+  final void Function(QuestionPack pack)? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +195,8 @@ class _PackList extends StatelessWidget {
             pack: pack,
             accent: accents[index % accents.length],
             onTap: onTap == null ? null : () => onTap!(pack),
+            onShare: onShare == null ? null : () => onShare!(pack),
+            onDelete: onDelete == null ? null : () => onDelete!(pack),
           );
         },
       ),

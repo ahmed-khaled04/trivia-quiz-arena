@@ -33,10 +33,15 @@ class _FakePackRepository implements PackRepository {
   Future<QuestionPack> savePack(QuestionPack pack) async => pack;
 
   @override
-  Future<void> deletePack(String id) async {}
+  Future<void> deletePack(String id) async {
+    if (fail) throw Exception('offline');
+  }
 
   @override
-  Future<QuestionPack> sharePack(String id) async => _pack(id, shared: true);
+  Future<QuestionPack> sharePack(String id) async {
+    if (fail) throw Exception('offline');
+    return _pack(id, shared: true);
+  }
 }
 
 void main() {
@@ -60,5 +65,38 @@ void main() {
     expect(vm.isLoading, isFalse);
     expect(vm.errorMessage, isNotNull);
     expect(vm.myPacks, isEmpty);
+  });
+
+  test('deletePack removes the pack from my packs', () async {
+    final vm = PacksViewModel(_FakePackRepository());
+    await vm.load();
+
+    final ok = await vm.deletePack('a');
+
+    expect(ok, isTrue);
+    expect(vm.myPacks.map((p) => p.id), ['b']);
+  });
+
+  test('sharePack marks the pack as shared', () async {
+    final vm = PacksViewModel(_FakePackRepository());
+    await vm.load();
+
+    final ok = await vm.sharePack('b');
+
+    expect(ok, isTrue);
+    expect(vm.myPacks.firstWhere((p) => p.id == 'b').isShared, isTrue);
+    expect(vm.myPacks.firstWhere((p) => p.id == 'a').isShared, isFalse);
+  });
+
+  test('a failed delete keeps the pack and returns false', () async {
+    final repository = _FakePackRepository();
+    final vm = PacksViewModel(repository);
+    await vm.load();
+    repository.fail = true;
+
+    final ok = await vm.deletePack('a');
+
+    expect(ok, isFalse);
+    expect(vm.myPacks.map((p) => p.id), ['a', 'b']);
   });
 }
