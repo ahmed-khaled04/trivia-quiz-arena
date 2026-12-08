@@ -72,6 +72,31 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Player> upgradeGuest(
+    String nickname,
+    String email,
+    String password,
+  ) async {
+    await simulateNetworkDelay();
+    final player = _player;
+    if (player == null || !player.isGuest) {
+      throw Exception('Only guests can create an account here.');
+    }
+    if (nickname.trim().isEmpty ||
+        email.trim().isEmpty ||
+        password.length < 6) {
+      throw Exception('Please fill all fields (password: 6+ characters).');
+    }
+    _password = password;
+    // Same id and stats: the guest's progress moves to the new account.
+    return _player = player.copyWith(
+      nickname: nickname.trim(),
+      email: email.trim(),
+      isGuest: false,
+    );
+  }
+
+  @override
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,

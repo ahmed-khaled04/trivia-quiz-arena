@@ -100,6 +100,17 @@ class AccountSection extends StatelessWidget {
                 ),
                 const Divider(height: 1),
               ],
+              if (player.isGuest) ...[
+                ListTile(
+                  enabled: !auth.isLoading,
+                  leading: const Icon(Icons.person_add_alt_1_rounded),
+                  title: const Text('Create account'),
+                  subtitle: const Text('Keep your progress'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.pushNamed(AppRoutes.upgradeAccountName),
+                ),
+                const Divider(height: 1),
+              ],
               // Guests have no account to leave: they get a way to sign in.
               if (player.isGuest)
                 ListTile(

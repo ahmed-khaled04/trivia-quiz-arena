@@ -13,6 +13,7 @@ enum AuthAction {
   signOut,
   updateProfile,
   changePassword,
+  upgradeGuest,
 }
 
 /// App-wide session state: the signed-in player plus loading / error state
@@ -83,6 +84,16 @@ class AuthViewModel extends ChangeNotifier {
         _currentPlayer = await _repository.updateProfile(
           nickname: nickname.trim(),
           avatarId: avatarId,
+        );
+      });
+
+  /// Turns the current guest into a real account without losing progress.
+  Future<bool> upgradeGuest(String nickname, String email, String password) =>
+      _run(AuthAction.upgradeGuest, () async {
+        _currentPlayer = await _repository.upgradeGuest(
+          nickname.trim(),
+          email.trim(),
+          password,
         );
       });
 

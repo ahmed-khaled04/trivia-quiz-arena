@@ -22,6 +22,11 @@ abstract interface class AuthRepository {
   /// Saves changes to the signed-in player's profile and returns the updated
   /// player. Throws [Exception] when no one is signed in or the change is
   /// rejected (e.g. the nickname is already taken, in MS2).
+  /// Turns the current guest into a real account, keeping their id and
+  /// progress. Throws [Exception] when the player is not a guest or the
+  /// details are rejected (e.g. the email is already used, in MS2).
+  Future<Player> upgradeGuest(String nickname, String email, String password);
+
   /// Replaces the signed-in player's password. Throws [Exception] when
   /// [currentPassword] is wrong or the player is a guest.
   Future<void> changePassword({

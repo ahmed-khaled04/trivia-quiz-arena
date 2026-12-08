@@ -8,6 +8,7 @@ import '../../features/auth/views/forgot_password_view.dart';
 import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_view.dart';
 import '../../features/auth/views/splash_view.dart';
+import '../../features/auth/views/upgrade_account_view.dart';
 import '../../features/game/views/game_view.dart';
 import '../../features/game/views/gameplay_preferences_view.dart';
 import '../../features/game_setup/views/game_setup_view.dart';
@@ -158,6 +159,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
             path: 'change-password',
             name: AppRoutes.changePasswordName,
             builder: (context, state) => const ChangePasswordView(),
+          ),
+          GoRoute(
+            path: 'upgrade-account',
+            name: AppRoutes.upgradeAccountName,
+            builder: (context, state) => const UpgradeAccountView(),
           ),
         ],
       ),

@@ -6,6 +6,7 @@ import 'package:quiz_arena/data/models/player.dart';
 import 'package:quiz_arena/features/auth/views/change_password_view.dart';
 import 'package:quiz_arena/features/auth/views/edit_profile_view.dart';
 import 'package:quiz_arena/features/auth/views/login_view.dart';
+import 'package:quiz_arena/features/auth/views/upgrade_account_view.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
 import 'package:quiz_arena/features/settings/widgets/account_section.dart';
 
@@ -365,6 +366,66 @@ void main() {
 
     expect(find.text('Current password is incorrect.'), findsOneWidget);
     expect(find.byType(ChangePasswordView), findsOneWidget);
+  });
+
+  testWidgets('a guest creates an account and keeps playing as it', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(
+      initialPlayer: FakeAuthRepository.guest,
+    );
+    await _pumpSettings(tester, repository);
+
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(UpgradeAccountView), findsOneWidget);
+    expect(find.text('Create your account'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'quiz_kid');
+    await tester.enterText(fields.at(1), 'kid@example.com');
+    await tester.enterText(fields.at(2), 'secret1');
+    await tester.enterText(fields.at(3), 'secret1');
+    await _tapButton(tester, 'Create account');
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, ['upgradeGuest']);
+    expect(
+      find.text('Account created. Your progress is saved.'),
+      findsOneWidget,
+    );
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(find.text('quiz_kid'), findsOneWidget);
+    expect(find.text('kid@example.com'), findsOneWidget);
+    expect(find.text('Guest'), findsNothing);
+    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.text('Create account'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the upgrade form validates before creating the account', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(
+      initialPlayer: FakeAuthRepository.guest,
+    );
+    await _pumpSettings(tester, repository);
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'ab');
+    await tester.enterText(fields.at(1), 'not-an-email');
+    await tester.enterText(fields.at(2), '123');
+    await tester.enterText(fields.at(3), '456');
+    await _tapButton(tester, 'Create account');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nickname must be 3-15 characters'), findsOneWidget);
+    expect(find.text('Please enter a valid email'), findsOneWidget);
+    expect(find.text('Password must be at least 6 characters'), findsOneWidget);
+    expect(find.text('Passwords do not match'), findsOneWidget);
+    expect(repository.calls, isEmpty);
   });
 
   testWidgets('hides the section when no one is signed in', (tester) async {
