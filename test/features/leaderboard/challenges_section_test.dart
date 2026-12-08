@@ -115,6 +115,49 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('is only tappable when onTap is set', (tester) async {
+      await _pumpTile(tester, _challenge());
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+      expect(tester.widget<InkWell>(find.byType(InkWell)).onTap, isNull);
+
+      var taps = 0;
+      await tester.pumpWidget(
+        _wrap(
+          ChallengeTile(
+            challenge: _challenge(),
+            now: _now,
+            onTap: () => taps++,
+          ),
+        ),
+      );
+      await tester.tap(find.byType(ChallengeTile));
+
+      expect(taps, 1);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+    });
+
+    testWidgets('screen readers can activate a tappable tile', (tester) async {
+      final handle = tester.ensureSemantics();
+      var taps = 0;
+      await tester.pumpWidget(
+        _wrap(
+          ChallengeTile(
+            challenge: _challenge(),
+            now: _now,
+            onTap: () => taps++,
+          ),
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.byType(ChallengeTile)),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      tester.semantics.tap(find.semantics.byLabel(RegExp(r"^Sent to")));
+      expect(taps, 1);
+      handle.dispose();
+    });
+
     testWidgets('long names do not overflow a narrow phone', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 640);
@@ -159,6 +202,26 @@ void main() {
         tester.getTopLeft(find.text('Received (1)')).dy,
         lessThan(tester.getTopLeft(find.text('Sent (2)')).dy),
       );
+    });
+
+    testWidgets('tapping a tile reports that challenge', (tester) async {
+      Challenge? opened;
+      await tester.pumpWidget(
+        _wrap(
+          ChallengesSection(
+            received: [_challenge(received: true)],
+            sent: [_challenge()],
+            now: _now,
+            onChallengeTap: (c) => opened = c,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('From PixelPirate'));
+      expect(opened?.direction, ChallengeDirection.received);
+
+      await tester.tap(find.text('To PixelPirate'));
+      expect(opened?.direction, ChallengeDirection.sent);
     });
 
     testWidgets('empty lists show a hint', (tester) async {

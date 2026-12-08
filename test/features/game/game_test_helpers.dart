@@ -98,5 +98,9 @@ class FakeStatsRepository implements PlayerStatsRepository {
   Future<List<MatchResult>> getMatchHistory() async => saved.reversed.toList();
 
   @override
+  Future<MatchResult?> getMatch(String id) async =>
+      saved.where((m) => m.id == id).firstOrNull;
+
+  @override
   Future<List<CategoryAccuracy>> getCategoryAccuracy() async => const [];
 }

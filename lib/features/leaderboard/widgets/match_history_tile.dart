@@ -54,6 +54,9 @@ class MatchHistoryTile extends StatelessWidget {
     return Semantics(
       label: '${m.category}. $details. ${m.totalScore} points, $correct.',
       button: onTap != null,
+      // excludeSemantics also drops the InkWell's tap action, so it is
+      // given to screen readers here.
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: colors.surface,

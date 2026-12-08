@@ -144,6 +144,24 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('screen readers can activate a tappable tile', (tester) async {
+      final handle = tester.ensureSemantics();
+      var taps = 0;
+      await tester.pumpWidget(
+        _wrap(
+          MatchHistoryTile(match: _match(), now: _now, onTap: () => taps++),
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.byType(MatchHistoryTile)),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      tester.semantics.tap(find.semantics.byLabel(RegExp(r'^History\.')));
+      expect(taps, 1);
+      handle.dispose();
+    });
+
     testWidgets('long category names do not overflow a narrow phone', (
       tester,
     ) async {
