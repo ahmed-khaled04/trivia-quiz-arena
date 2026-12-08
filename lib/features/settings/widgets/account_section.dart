@@ -7,6 +7,7 @@ import '../../../core/theme/theme_context.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/info_pill.dart';
 import '../../auth/view_models/auth_view_model.dart';
+import '../../auth/widgets/avatar_picker.dart';
 import '../../auth/widgets/auth_snack_bar.dart';
 
 /// Settings "Account" section: who is signed in (nickname, email or a guest
@@ -46,7 +47,6 @@ class AccountSection extends StatelessWidget {
     final spacing = context.spacing;
     final textTheme = context.textTheme;
     final nickname = player.nickname;
-    final initial = nickname.isEmpty ? '?' : nickname[0].toUpperCase();
     final email = player.email;
     final signingOut = auth.pendingAction == AuthAction.signOut;
 
@@ -59,14 +59,9 @@ class AccountSection extends StatelessWidget {
           child: Column(
             children: [
               ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: colors.primary,
-                  child: Text(
-                    initial,
-                    style: textTheme.titleMedium?.copyWith(
-                      color: colors.onPrimary,
-                    ),
-                  ),
+                leading: PlayerAvatar(
+                  nickname: nickname,
+                  avatarId: player.avatarId,
                 ),
                 title: Text(
                   nickname,

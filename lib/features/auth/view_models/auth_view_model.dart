@@ -74,9 +74,14 @@ class AuthViewModel extends ChangeNotifier {
 
   /// Saves a new nickname for the signed-in player.
   Future<bool> updateNickname(String nickname) =>
+      updateProfile(nickname: nickname);
+
+  /// Saves the signed-in player's nickname and, when given, their avatar.
+  Future<bool> updateProfile({required String nickname, String? avatarId}) =>
       _run(AuthAction.updateProfile, () async {
         _currentPlayer = await _repository.updateProfile(
           nickname: nickname.trim(),
+          avatarId: avatarId,
         );
       });
 

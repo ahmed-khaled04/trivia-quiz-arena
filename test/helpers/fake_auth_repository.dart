@@ -73,8 +73,14 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Player> updateProfile({required String nickname}) async {
+  Future<Player> updateProfile({
+    required String nickname,
+    String? avatarId,
+  }) async {
     await _step('updateProfile');
-    return _player = (_player ?? player).copyWith(nickname: nickname);
+    return _player = (_player ?? player).copyWith(
+      nickname: nickname,
+      avatarId: avatarId,
+    );
   }
 }
