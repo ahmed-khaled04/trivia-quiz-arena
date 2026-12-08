@@ -4,17 +4,29 @@ import 'package:provider/provider.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/info_pill.dart';
 import '../../auth/view_models/auth_view_model.dart';
 import '../../auth/widgets/auth_snack_bar.dart';
 
 /// Settings "Account" section: who is signed in (nickname, email or a guest
-/// badge) and a sign-out button. Shows nothing when no one is signed in.
+/// badge) and a sign-out button that asks for confirmation first. Guests get
+/// a sign-in button that opens Login instead. Shows nothing when no one is
+/// signed in.
 class AccountSection extends StatelessWidget {
   const AccountSection({super.key});
 
   Future<void> _signOut(BuildContext context) async {
     final auth = context.read<AuthViewModel>();
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Sign out?',
+      message: 'You can sign back in at any time.',
+      confirmLabel: 'Sign out',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+
     final signedOut = await auth.signOut();
     if (!context.mounted) return;
     if (signedOut) {
@@ -75,17 +87,34 @@ class AccountSection extends StatelessWidget {
                     : null,
               ),
               const Divider(height: 1),
-              ListTile(
-                enabled: !auth.isLoading,
-                leading: signingOut
-                    ? SizedBox.square(
-                        dimension: spacing.lg,
-                        child: const CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(Icons.logout_rounded, color: colors.error),
-                title: Text('Sign out', style: TextStyle(color: colors.error)),
-                onTap: () => _signOut(context),
-              ),
+              // Guests have no account to leave: they get a way to sign in.
+              if (player.isGuest)
+                ListTile(
+                  enabled: !auth.isLoading,
+                  leading: Icon(Icons.login_rounded, color: colors.primary),
+                  title: Text(
+                    'Sign in',
+                    style: TextStyle(color: colors.primary),
+                  ),
+                  onTap: () => context.go(AppRoutes.login),
+                )
+              else
+                ListTile(
+                  enabled: !auth.isLoading,
+                  leading: signingOut
+                      ? SizedBox.square(
+                          dimension: spacing.lg,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Icon(Icons.logout_rounded, color: colors.error),
+                  title: Text(
+                    'Sign out',
+                    style: TextStyle(color: colors.error),
+                  ),
+                  onTap: () => _signOut(context),
+                ),
             ],
           ),
         ),
