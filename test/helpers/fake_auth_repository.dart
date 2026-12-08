@@ -73,6 +73,12 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => _step('changePassword');
+
+  @override
   Future<Player> updateProfile({
     required String nickname,
     String? avatarId,

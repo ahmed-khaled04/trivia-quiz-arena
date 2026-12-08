@@ -8,6 +8,10 @@ import 'mock_delay.dart';
 class MockAuthRepository implements AuthRepository {
   Player? _player;
 
+  /// Password of the signed-in account, kept so changePassword can check the
+  /// current one. In memory only, like the rest of the mock.
+  String? _password;
+
   @override
   Player? get currentPlayer => _player;
 
@@ -17,6 +21,7 @@ class MockAuthRepository implements AuthRepository {
     if (email.trim().isEmpty || password.length < 6) {
       throw Exception('Invalid email or password.');
     }
+    _password = password;
     return _player = MockData.currentPlayer.copyWith(email: email.trim());
   }
 
@@ -35,6 +40,7 @@ class MockAuthRepository implements AuthRepository {
     // Nickname format is checked by Validators.nickname in the UI. Uniqueness
     // is a server-side rule: the real repository (MS2) rejects a taken
     // nickname by throwing, while this mock accepts every nickname.
+    _password = password;
     return _player = Player(
       id: MockData.newId('p'),
       nickname: nickname.trim(),
@@ -62,6 +68,26 @@ class MockAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     await simulateNetworkDelay();
     _player = null;
+    _password = null;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await simulateNetworkDelay();
+    final player = _player;
+    if (player == null || player.isGuest) {
+      throw Exception('Please sign in again.');
+    }
+    if (currentPassword != _password) {
+      throw Exception('Current password is incorrect.');
+    }
+    if (newPassword.length < 6) {
+      throw Exception('Password must be at least 6 characters.');
+    }
+    _password = newPassword;
   }
 
   @override

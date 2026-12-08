@@ -12,6 +12,7 @@ enum AuthAction {
   guest,
   signOut,
   updateProfile,
+  changePassword,
 }
 
 /// App-wide session state: the signed-in player plus loading / error state
@@ -84,6 +85,16 @@ class AuthViewModel extends ChangeNotifier {
           avatarId: avatarId,
         );
       });
+
+  /// Replaces the signed-in player's password.
+  Future<bool> changePassword(String currentPassword, String newPassword) =>
+      _run(
+        AuthAction.changePassword,
+        () => _repository.changePassword(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+        ),
+      );
 
   /// Runs [task] with loading / error bookkeeping. Ignores the call (returns
   /// false) while another operation is still running.
