@@ -5,6 +5,7 @@ import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
 import 'package:quiz_arena/data/models/match_result.dart';
 import 'package:quiz_arena/data/models/player.dart';
+import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/repositories/challenge_repository.dart';
 import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/features/leaderboard/view_models/profile_view_model.dart';
@@ -100,6 +101,10 @@ class _FakeChallengeRepository implements ChallengeRepository {
     if (fail) throw Exception('offline');
     return [_challenge('r1', 2, received: true)];
   }
+
+  @override
+  Future<List<Question>> getChallengeQuestions(String challengeId) =>
+      throw UnimplementedError();
 
   @override
   Future<Challenge> sendChallenge({

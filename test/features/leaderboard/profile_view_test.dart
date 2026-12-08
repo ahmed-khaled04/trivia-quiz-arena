@@ -12,6 +12,8 @@ import 'package:quiz_arena/data/models/player.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
 import 'package:quiz_arena/data/repositories/challenge_repository.dart';
 import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
+import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
+import 'package:quiz_arena/features/game/views/game_view.dart';
 import 'package:quiz_arena/features/leaderboard/views/challenge_details_view.dart';
 import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/accuracy_chart.dart';
@@ -204,6 +206,31 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(ProfileView), findsOneWidget);
+  });
+
+  testWidgets("Play starts a game with the challenge's questions", (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(390, 844));
+    await _openProfile(tester, _player);
+
+    // From the mock repository: PixelPirate's pending challenge, 10 medium
+    // Video Games questions.
+    await tester.scrollUntilVisible(find.text('From PixelPirate'), 300);
+    await tester.tap(find.text('From PixelPirate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play challenge'));
+    // Past the mock network delay; the game's timer never lets it settle.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(GameView), findsOneWidget);
+    final game = tester.element(find.byType(GameView)).read<GameViewModel>();
+    expect(game.config?.mode.name, 'challenge');
+    expect(game.config?.categoryName, 'Entertainment: Video Games');
+    expect(game.totalQuestions, 10);
+    game.quit(); // stops the countdown timer
+    await tester.pumpAndSettle();
   });
 
   testWidgets('lists past matches under Match history', (tester) async {

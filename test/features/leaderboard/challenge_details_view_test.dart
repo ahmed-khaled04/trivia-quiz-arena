@@ -1,11 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
 import 'package:quiz_arena/core/widgets/tinted_icon_badge.dart';
+import 'package:quiz_arena/data/mock/mock_challenge_repository.dart';
+import 'package:quiz_arena/data/mock/mock_player_stats_repository.dart';
+import 'package:quiz_arena/data/mock/mock_quiz_repository.dart';
 import 'package:quiz_arena/data/models/challenge.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
+import 'package:quiz_arena/data/models/question.dart';
+import 'package:quiz_arena/data/repositories/challenge_repository.dart';
+import 'package:quiz_arena/data/repositories/settings_repository.dart';
+import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
+import 'package:quiz_arena/features/leaderboard/view_models/challenge_details_view_model.dart';
 import 'package:quiz_arena/features/leaderboard/views/challenge_details_view.dart';
+
+import '../../helpers/test_app.dart';
 
 final _now = DateTime(2026, 12, 10, 12);
 
@@ -30,16 +43,49 @@ Challenge _challenge({
   direction: received ? ChallengeDirection.received : ChallengeDirection.sent,
 );
 
+/// Hands out questions only once [gate] completes: [result], or none.
+class _GatedChallengeRepository extends MockChallengeRepository {
+  final gate = Completer<void>();
+  List<Question> result = const [];
+
+  @override
+  Future<List<Question>> getChallengeQuestions(String challengeId) async {
+    await gate.future;
+    return result;
+  }
+}
+
+/// The page on its own, with the providers its Play button needs.
 Future<void> _pump(
   WidgetTester tester,
   Challenge? challenge, {
   ThemeData? theme,
-}) => tester.pumpWidget(
-  MaterialApp(
-    theme: theme ?? AppTheme.light,
-    home: ChallengeDetailsView(challenge: challenge, now: _now),
-  ),
-);
+  ChallengeRepository? challenges,
+}) async {
+  final settings = await testSettingsRepository();
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<SettingsRepository>.value(value: settings),
+        Provider<ChallengeRepository>.value(
+          value: challenges ?? MockChallengeRepository(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => GameViewModel(
+            quizRepository: MockQuizRepository(),
+            statsRepository: MockPlayerStatsRepository(),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        theme: theme ?? AppTheme.light,
+        home: ChallengeDetailsView(challenge: challenge, now: _now),
+      ),
+    ),
+  );
+}
+
+final _playButton = find.widgetWithText(FilledButton, 'Play challenge');
 
 void main() {
   group('banner', () {
@@ -160,6 +206,81 @@ void main() {
         findsOneWidget,
       );
       handle.dispose();
+    });
+  });
+
+  group('play', () {
+    testWidgets('only a received, pending challenge has a Play button', (
+      tester,
+    ) async {
+      final pending = ChallengeStatus.pending;
+
+      await _pump(
+        tester,
+        _challenge(status: pending, received: true, receiverScore: null),
+      );
+      expect(_playButton, findsOneWidget);
+
+      await _pump(tester, _challenge(status: pending, receiverScore: null));
+      expect(_playButton, findsNothing);
+
+      await _pump(tester, _challenge(received: true));
+      expect(_playButton, findsNothing);
+
+      await _pump(
+        tester,
+        _challenge(
+          status: ChallengeStatus.expired,
+          received: true,
+          receiverScore: null,
+        ),
+      );
+      expect(_playButton, findsNothing);
+    });
+
+    testWidgets('shows a spinner while the questions load, then any error', (
+      tester,
+    ) async {
+      final repo = _GatedChallengeRepository();
+      await _pump(
+        tester,
+        _challenge(
+          status: ChallengeStatus.pending,
+          received: true,
+          receiverScore: null,
+        ),
+        challenges: repo,
+      );
+
+      await tester.tap(_playButton);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(tester.widget<FilledButton>(_playButton).onPressed, isNull);
+
+      // No questions came back: the player is told and can try again.
+      repo.gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(ChallengeDetailsViewModel.loadError), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.widget<FilledButton>(_playButton).onPressed, isNotNull);
+    });
+
+    testWidgets('the button is as wide as the page on a tablet', (
+      tester,
+    ) async {
+      setWindowSize(tester, const Size(1280, 800));
+      await _pump(
+        tester,
+        _challenge(
+          status: ChallengeStatus.pending,
+          received: true,
+          receiverScore: null,
+        ),
+      );
+
+      // 600 wide page minus its padding on both sides.
+      expect(tester.getSize(_playButton).width, lessThanOrEqualTo(600));
+      expect(tester.takeException(), isNull);
     });
   });
 

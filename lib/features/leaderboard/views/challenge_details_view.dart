@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
@@ -7,6 +8,9 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/info_pill.dart';
 import '../../../core/widgets/tinted_icon_badge.dart';
 import '../../../data/models/challenge.dart';
+import '../../../data/repositories/settings_repository.dart';
+import '../../game/view_models/game_view_model.dart';
+import '../view_models/challenge_details_view_model.dart';
 import '../widgets/challenge_status.dart';
 import '../widgets/player_avatar.dart';
 import '../widgets/time_ago.dart';
@@ -14,7 +18,8 @@ import '../widgets/time_ago.dart';
 /// One friend challenge in full: who won and by how much, both players'
 /// scores side by side, and what was played.
 ///
-/// Opened from a challenge tile on the Profile tab.
+/// Opened from a challenge tile on the Profile tab. A challenge the player
+/// received and has not played yet gets a Play button.
 class ChallengeDetailsView extends StatelessWidget {
   const ChallengeDetailsView({super.key, required this.challenge, this.now});
 
@@ -30,6 +35,10 @@ class ChallengeDetailsView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Challenge')),
+      bottomNavigationBar:
+          challenge != null && ChallengeDetailsViewModel.isPlayable(challenge)
+          ? _PlayBar(challenge: challenge)
+          : null,
       body: challenge == null
           ? const _NotAvailable()
           : _DetailsBody(challenge: challenge, now: now ?? DateTime.now()),
@@ -99,6 +108,109 @@ class _DetailsBody extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The Play button, pinned under the page. Only built for playable
+/// challenges, so the other ones need no providers.
+class _PlayBar extends StatelessWidget {
+  const _PlayBar({required this.challenge});
+
+  final Challenge challenge;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) => ChallengeDetailsViewModel(
+        challenge: challenge,
+        challengeRepository: context.read(),
+        gameplayPrefs: context.read<SettingsRepository>().loadGameplayPrefs(),
+      ),
+      child: const _PlayButton(),
+    );
+  }
+}
+
+class _PlayButton extends StatelessWidget {
+  const _PlayButton();
+
+  /// Fetches the challenge's questions, starts the game and opens it.
+  Future<void> _play(BuildContext context) async {
+    final vm = context.read<ChallengeDetailsViewModel>();
+    final game = context.read<GameViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    void showError(String message) =>
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+
+    final questions = await vm.prepareQuestions();
+    if (!context.mounted) return;
+    if (questions == null) {
+      showError(vm.errorMessage ?? ChallengeDetailsViewModel.loadError);
+      return;
+    }
+
+    final ok = await game.startWithQuestions(vm.gameConfig, questions);
+    if (!context.mounted) {
+      // The player left meanwhile: don't keep a game nobody sees.
+      if (ok) game.quit();
+      return;
+    }
+    if (ok) {
+      context.go(AppRoutes.game);
+    } else {
+      showError(
+        game.errorMessage ?? "Couldn't start the game. Please try again.",
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isPreparing = context.select<ChallengeDetailsViewModel, bool>(
+      (vm) => vm.isPreparing,
+    );
+    final spacing = context.spacing;
+    final colors = context.colors;
+
+    return SafeArea(
+      top: false,
+      child: Align(
+        heightFactor: 1,
+        // As wide as the page content on tablets and in landscape.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: Responsive.wideBreakpoint,
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(spacing.md),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: isPreparing ? null : () => _play(context),
+                // Same look as Game Setup's Start button while loading.
+                style: isPreparing
+                    ? FilledButton.styleFrom(
+                        disabledBackgroundColor: colors.primary,
+                        disabledForegroundColor: colors.onPrimary,
+                      )
+                    : null,
+                icon: isPreparing
+                    ? SizedBox.square(
+                        dimension: spacing.lg,
+                        child: CircularProgressIndicator(
+                          color: colors.onPrimary,
+                          strokeWidth: spacing.xs * 0.75,
+                          semanticsLabel: 'Loading',
+                        ),
+                      )
+                    : const Icon(Icons.play_arrow_rounded),
+                label: const Text('Play challenge'),
+              ),
+            ),
+          ),
         ),
       ),
     );
