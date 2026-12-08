@@ -15,6 +15,7 @@ class QuizColors extends ThemeExtension<QuizColors> {
     required this.onWrong,
     required this.timerWarning,
     required this.categoryAccents,
+    required this.medals,
   });
 
   static const light = QuizColors(
@@ -24,6 +25,7 @@ class QuizColors extends ThemeExtension<QuizColors> {
     onWrong: AppPalette.white,
     timerWarning: AppPalette.warning,
     categoryAccents: AppPalette.categoryAccents,
+    medals: [AppPalette.gold, AppPalette.silver, AppPalette.bronze],
   );
 
   // The kit uses the same vivid status colours in dark mode.
@@ -47,6 +49,9 @@ class QuizColors extends ThemeExtension<QuizColors> {
   /// Colours for category tiles; pick one with `categoryAccents[i % length]`.
   final List<Color> categoryAccents;
 
+  /// Leaderboard medal colours: `medals[0]` gold, `[1]` silver, `[2]` bronze.
+  final List<Color> medals;
+
   @override
   QuizColors copyWith({
     Color? correct,
@@ -55,6 +60,7 @@ class QuizColors extends ThemeExtension<QuizColors> {
     Color? onWrong,
     Color? timerWarning,
     List<Color>? categoryAccents,
+    List<Color>? medals,
   }) {
     return QuizColors(
       correct: correct ?? this.correct,
@@ -63,6 +69,7 @@ class QuizColors extends ThemeExtension<QuizColors> {
       onWrong: onWrong ?? this.onWrong,
       timerWarning: timerWarning ?? this.timerWarning,
       categoryAccents: categoryAccents ?? this.categoryAccents,
+      medals: medals ?? this.medals,
     );
   }
 
@@ -76,6 +83,7 @@ class QuizColors extends ThemeExtension<QuizColors> {
       onWrong: Color.lerp(onWrong, other.onWrong, t)!,
       timerWarning: Color.lerp(timerWarning, other.timerWarning, t)!,
       categoryAccents: t < 0.5 ? categoryAccents : other.categoryAccents,
+      medals: t < 0.5 ? medals : other.medals,
     );
   }
 }
