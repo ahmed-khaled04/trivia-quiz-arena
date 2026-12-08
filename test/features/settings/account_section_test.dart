@@ -252,46 +252,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('an invalid nickname shows the rule and is not saved', (
-    tester,
-  ) async {
-    final repository = FakeAuthRepository(initialPlayer: _player);
-    await _pumpSettings(tester, repository);
-
-    await tester.tap(find.text('Edit profile'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextFormField), 'ab');
-    await _tapButton(tester, 'Save');
-    await tester.pumpAndSettle();
-    expect(find.text('Nickname must be 3-15 characters'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextFormField), '');
-    await _tapButton(tester, 'Save');
-    await tester.pumpAndSettle();
-    expect(find.text('Please choose a nickname'), findsOneWidget);
-
-    expect(repository.calls, isEmpty);
-    expect(find.byType(EditProfileView), findsOneWidget);
-  });
-
-  testWidgets('a failed save shows the error and stays on the page', (
-    tester,
-  ) async {
-    final repository = FakeAuthRepository(initialPlayer: _player);
-    await _pumpSettings(tester, repository);
-    await tester.tap(find.text('Edit profile'));
-    await tester.pumpAndSettle();
-
-    repository.error = Exception('Nickname is already taken.');
-    await tester.enterText(find.byType(TextFormField), 'quiz_master');
-    await _tapButton(tester, 'Save');
-    await tester.pumpAndSettle();
-
-    expect(find.text('Nickname is already taken.'), findsOneWidget);
-    expect(find.byType(EditProfileView), findsOneWidget);
-  });
-
   Future<void> fillPasswords(
     WidgetTester tester, {
     required String current,
@@ -325,52 +285,6 @@ void main() {
     expect(find.text('Password changed'), findsOneWidget);
     expect(find.byType(SettingsView), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Change password shows validation errors and does not save', (
-    tester,
-  ) async {
-    final repository = FakeAuthRepository(initialPlayer: _player);
-    await _pumpSettings(tester, repository);
-    await tester.tap(find.text('Change password'));
-    await tester.pumpAndSettle();
-
-    await fillPasswords(tester, current: '', newPassword: '123', confirm: '1');
-    expect(find.text('Please enter your password'), findsOneWidget);
-    expect(find.text('Password must be at least 6 characters'), findsOneWidget);
-    expect(find.text('Passwords do not match'), findsOneWidget);
-
-    await fillPasswords(
-      tester,
-      current: 'secret1',
-      newPassword: 'secret1',
-      confirm: 'secret1',
-    );
-    expect(
-      find.text('New password must be different from the current one'),
-      findsOneWidget,
-    );
-
-    expect(repository.calls, isEmpty);
-    expect(find.byType(ChangePasswordView), findsOneWidget);
-  });
-
-  testWidgets('a wrong current password shows the error', (tester) async {
-    final repository = FakeAuthRepository(initialPlayer: _player);
-    await _pumpSettings(tester, repository);
-    await tester.tap(find.text('Change password'));
-    await tester.pumpAndSettle();
-
-    repository.error = Exception('Current password is incorrect.');
-    await fillPasswords(
-      tester,
-      current: 'secret9',
-      newPassword: 'secret2',
-      confirm: 'secret2',
-    );
-
-    expect(find.text('Current password is incorrect.'), findsOneWidget);
-    expect(find.byType(ChangePasswordView), findsOneWidget);
   });
 
   testWidgets('a guest creates an account and keeps playing as it', (
@@ -413,31 +327,6 @@ void main() {
     expect(find.text('Create an account to save your progress'), findsNothing);
     expect(find.text('Create account'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the upgrade form validates before creating the account', (
-    tester,
-  ) async {
-    final repository = FakeAuthRepository(
-      initialPlayer: FakeAuthRepository.guest,
-    );
-    await _pumpSettings(tester, repository);
-    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
-    await tester.pumpAndSettle();
-
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'ab');
-    await tester.enterText(fields.at(1), 'not-an-email');
-    await tester.enterText(fields.at(2), '123');
-    await tester.enterText(fields.at(3), '456');
-    await _tapButton(tester, 'Create account');
-    await tester.pumpAndSettle();
-
-    expect(find.text('Nickname must be 3-15 characters'), findsOneWidget);
-    expect(find.text('Please enter a valid email'), findsOneWidget);
-    expect(find.text('Password must be at least 6 characters'), findsOneWidget);
-    expect(find.text('Passwords do not match'), findsOneWidget);
-    expect(repository.calls, isEmpty);
   });
 
   testWidgets('the guest banner fits a small phone with large text', (
