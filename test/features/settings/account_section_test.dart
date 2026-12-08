@@ -71,6 +71,7 @@ void main() {
     expect(find.text('tester'), findsOneWidget);
     expect(find.text('tester@example.com'), findsOneWidget);
     expect(find.text('Guest'), findsNothing);
+    expect(find.text('Create an account to save your progress'), findsNothing);
 
     await _signOutAndAnswer(tester, 'Sign out');
 
@@ -87,6 +88,10 @@ void main() {
 
     expect(find.text('Guest'), findsNWidgets(2));
     expect(find.text('Playing as a guest'), findsOneWidget);
+    expect(
+      find.text('Create an account to save your progress'),
+      findsOneWidget,
+    );
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Sign out'), findsNothing);
     expect(find.text('Edit profile'), findsNothing);
@@ -376,7 +381,12 @@ void main() {
     );
     await _pumpSettings(tester, repository);
 
-    await tester.tap(find.text('Create account'));
+    // The guest banner at the top of Settings opens the upgrade page.
+    expect(
+      find.text('Create an account to save your progress'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
     await tester.pumpAndSettle();
     expect(find.byType(UpgradeAccountView), findsOneWidget);
     expect(find.text('Create your account'), findsOneWidget);
@@ -399,6 +409,8 @@ void main() {
     expect(find.text('kid@example.com'), findsOneWidget);
     expect(find.text('Guest'), findsNothing);
     expect(find.text('Sign out'), findsOneWidget);
+    // A real account no longer gets the guest banner.
+    expect(find.text('Create an account to save your progress'), findsNothing);
     expect(find.text('Create account'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -410,7 +422,7 @@ void main() {
       initialPlayer: FakeAuthRepository.guest,
     );
     await _pumpSettings(tester, repository);
-    await tester.tap(find.text('Create account'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
     await tester.pumpAndSettle();
 
     final fields = find.byType(TextFormField);
@@ -426,6 +438,33 @@ void main() {
     expect(find.text('Password must be at least 6 characters'), findsOneWidget);
     expect(find.text('Passwords do not match'), findsOneWidget);
     expect(repository.calls, isEmpty);
+  });
+
+  testWidgets('the guest banner fits a small phone with large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    setWindowSize(tester, const Size(320, 640));
+    final router = createAppRouter(initialLocation: AppRoutes.settings);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      buildTestApp(
+        await testSettingsRepository(),
+        router: router,
+        authRepository: FakeAuthRepository(
+          initialPlayer: FakeAuthRepository.guest,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Create an account to save your progress'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Create account'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('hides the section when no one is signed in', (tester) async {

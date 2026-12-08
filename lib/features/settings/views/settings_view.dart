@@ -8,6 +8,7 @@ import '../../../core/utils/responsive.dart';
 import '../../../data/models/settings_preferences.dart';
 import '../view_models/settings_view_model.dart';
 import '../widgets/account_section.dart';
+import '../widgets/guest_banner.dart';
 import '../widgets/theme_mode_selector.dart';
 
 class SettingsView extends StatefulWidget {
@@ -50,6 +51,7 @@ class _SettingsViewState extends State<SettingsView> {
             child: ListView(
               padding: EdgeInsets.all(spacing.mdLg),
               children: [
+                const GuestBanner(),
                 const AccountSection(),
                 Text('Appearance', style: sectionStyle),
                 SizedBox(height: spacing.sm),
