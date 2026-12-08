@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/router/app_router.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/data/models/player.dart';
+import 'package:quiz_arena/features/auth/views/edit_profile_view.dart';
 import 'package:quiz_arena/features/auth/views/login_view.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
 
@@ -76,6 +77,7 @@ void main() {
     expect(find.text('Playing as a guest'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Sign out'), findsNothing);
+    expect(find.text('Edit profile'), findsNothing);
   });
 
   testWidgets('a failed sign-out shows the error and stays on Settings', (
@@ -142,6 +144,29 @@ void main() {
     expect(find.text('Sign out?'), findsNothing);
     expect(repository.calls, isEmpty);
     expect(find.byType(LoginView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Edit profile opens the page with the current nickname', (
+    tester,
+  ) async {
+    await _pumpSettings(tester, FakeAuthRepository(initialPlayer: _player));
+
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EditProfileView), findsOneWidget);
+    final field = tester.widget<TextField>(
+      find.descendant(
+        of: find.byType(EditProfileView),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(field.controller!.text, 'tester');
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsView), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
