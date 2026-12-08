@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
+import '../../../core/utils/responsive.dart';
 import '../view_models/profile_view_model.dart';
 import '../widgets/accuracy_chart.dart';
 import '../widgets/challenges_section.dart';
@@ -35,7 +36,6 @@ class _ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<ProfileViewModel>();
-    final spacing = context.spacing;
 
     return Scaffold(
       appBar: AppBar(
@@ -48,46 +48,94 @@ class _ProfileScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: vm.load,
-        child: ListView(
-          // Pull-to-refresh must work even when the content is short.
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.all(spacing.md),
-          children: [
-            ProfileHeader(nickname: vm.nickname, isGuest: vm.isGuest),
-            SizedBox(height: spacing.lg),
-            ProfileStatsRow(
-              gamesPlayed: vm.gamesPlayed,
-              totalScore: vm.totalScore,
-              accuracyPercent: vm.accuracyPercent,
-              bestStreakDays: vm.bestStreakDays,
+      body: _ProfileBody(vm: vm),
+    );
+  }
+}
+
+/// Phone: one scrolling column. Tablet / landscape: the player's own stats
+/// and chart on the left, challenges and history on the right; each side
+/// scrolls on its own and both support pull-to-refresh.
+class _ProfileBody extends StatelessWidget {
+  const _ProfileBody({required this.vm});
+
+  final ProfileViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.spacing;
+    final gap = SizedBox(height: spacing.lg);
+
+    final header = [
+      ProfileHeader(nickname: vm.nickname, isGuest: vm.isGuest),
+      gap,
+      ProfileStatsRow(
+        gamesPlayed: vm.gamesPlayed,
+        totalScore: vm.totalScore,
+        accuracyPercent: vm.accuracyPercent,
+        bestStreakDays: vm.bestStreakDays,
+      ),
+    ];
+    final accuracy = _Section(
+      title: 'Accuracy by category',
+      child: AccuracyChart(categories: vm.categoryAccuracy),
+    );
+    final challenges = _Section(
+      title: 'Challenges',
+      child: ChallengesSection(
+        received: vm.receivedChallenges,
+        sent: vm.sentChallenges,
+      ),
+    );
+    final history = _Section(
+      title: 'Match history',
+      child: MatchHistoryList(matches: vm.matchHistory),
+    );
+    // Before the first successful load: a spinner, or the error with retry.
+    final Widget status = vm.errorMessage != null && !vm.isLoading
+        ? _SectionError(message: vm.errorMessage!, onRetry: vm.load)
+        : const _SectionLoading();
+
+    Widget scrolling(List<Widget> children) => RefreshIndicator(
+      onRefresh: vm.load,
+      child: ListView(
+        // Pull-to-refresh must work even when the content is short.
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.all(spacing.md),
+        children: children,
+      ),
+    );
+
+    return ResponsiveLayout(
+      phone: (context) => scrolling([
+        ...header,
+        gap,
+        if (vm.hasData) ...[
+          accuracy,
+          gap,
+          challenges,
+          gap,
+          history,
+        ] else
+          status,
+      ]),
+      wide: (context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: scrolling([
+              ...header,
+              if (vm.hasData) ...[gap, accuracy],
+            ]),
+          ),
+          const VerticalDivider(),
+          Expanded(
+            // The loading / error state shows once, on this side.
+            child: scrolling(
+              vm.hasData ? [challenges, gap, history] : [status],
             ),
-            SizedBox(height: spacing.lg),
-            if (vm.hasData) ...[
-              _Section(
-                title: 'Accuracy by category',
-                child: AccuracyChart(categories: vm.categoryAccuracy),
-              ),
-              SizedBox(height: spacing.lg),
-              _Section(
-                title: 'Challenges',
-                child: ChallengesSection(
-                  received: vm.receivedChallenges,
-                  sent: vm.sentChallenges,
-                ),
-              ),
-              SizedBox(height: spacing.lg),
-              _Section(
-                title: 'Match history',
-                child: MatchHistoryList(matches: vm.matchHistory),
-              ),
-            ] else if (vm.errorMessage != null && !vm.isLoading)
-              _SectionError(message: vm.errorMessage!, onRetry: vm.load)
-            else
-              const _SectionLoading(),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
