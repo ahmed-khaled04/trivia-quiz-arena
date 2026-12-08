@@ -11,6 +11,8 @@ import '../../features/game/views/gameplay_preferences_view.dart';
 import '../../features/game_setup/views/game_setup_view.dart';
 import '../../features/game_setup/views/how_to_play_view.dart';
 import '../../features/home/views/home_view.dart';
+import '../../data/models/challenge.dart';
+import '../../features/leaderboard/views/challenge_details_view.dart';
 import '../../features/leaderboard/views/leaderboard_view.dart';
 import '../../features/leaderboard/views/profile_view.dart';
 import '../../features/notifications/views/notifications_view.dart';
@@ -150,6 +152,18 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
         path: AppRoutes.notifications,
         name: AppRoutes.notificationsName,
         builder: (context, state) => const NotificationsView(),
+      ),
+      // The challenge is passed as the route's `extra`; it is lost on a web
+      // refresh, and the page then shows "Challenge not available".
+      GoRoute(
+        path: AppRoutes.challengeDetails,
+        name: AppRoutes.challengeDetailsName,
+        builder: (context, state) => ChallengeDetailsView(
+          challenge: switch (state.extra) {
+            final Challenge challenge => challenge,
+            _ => null,
+          },
+        ),
       ),
 
       // Main shell: one branch (own navigation stack) per tab.

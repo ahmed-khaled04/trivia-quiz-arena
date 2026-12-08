@@ -12,6 +12,7 @@ import 'package:quiz_arena/data/models/player.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
 import 'package:quiz_arena/data/repositories/challenge_repository.dart';
 import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
+import 'package:quiz_arena/features/leaderboard/views/challenge_details_view.dart';
 import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/accuracy_chart.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/challenge_tile.dart';
@@ -183,6 +184,26 @@ void main() {
     await tester.scrollUntilVisible(find.text('To TriviaQueen'), 300);
     expect(find.text('Waiting'), findsOneWidget);
     expect(find.byType(ChallengeTile), findsWidgets);
+  });
+
+  testWidgets('tapping a challenge opens its details, full screen', (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(390, 844));
+    await _openProfile(tester, _player);
+
+    await tester.scrollUntilVisible(find.text('From PixelPirate'), 300);
+    await tester.tap(find.text('From PixelPirate'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ChallengeDetailsView), findsOneWidget);
+    expect(find.text('Your turn'), findsOneWidget);
+    // Above the shell: no bottom navigation bar.
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileView), findsOneWidget);
   });
 
   testWidgets('lists past matches under Match history', (tester) async {

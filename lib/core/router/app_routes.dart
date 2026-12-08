@@ -22,6 +22,7 @@ abstract final class AppRoutes {
   static const about = '$settings/about';
   static const gameplayPreferences = '$settings/gameplay';
   static const notifications = '/notifications';
+  static const challengeDetails = '/challenge';
 
   // Shell tabs.
   static const home = '/home';
@@ -46,6 +47,7 @@ abstract final class AppRoutes {
   static const aboutName = 'about';
   static const gameplayPreferencesName = 'gameplayPreferences';
   static const notificationsName = 'notifications';
+  static const challengeDetailsName = 'challengeDetails';
   static const homeName = 'home';
   static const leaderboardName = 'leaderboard';
   static const packsName = 'packs';

@@ -85,6 +85,8 @@ class _ProfileBody extends StatelessWidget {
       child: ChallengesSection(
         received: vm.receivedChallenges,
         sent: vm.sentChallenges,
+        onChallengeTap: (challenge) =>
+            context.push(AppRoutes.challengeDetails, extra: challenge),
       ),
     );
     final history = _Section(
