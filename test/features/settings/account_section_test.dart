@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/router/app_router.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/data/models/player.dart';
+import 'package:quiz_arena/features/auth/views/change_password_view.dart';
 import 'package:quiz_arena/features/auth/views/edit_profile_view.dart';
 import 'package:quiz_arena/features/auth/views/login_view.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
@@ -79,6 +80,7 @@ void main() {
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Sign out'), findsNothing);
     expect(find.text('Edit profile'), findsNothing);
+    expect(find.text('Change password'), findsNothing);
   });
 
   testWidgets('a failed sign-out shows the error and stays on Settings', (
@@ -274,6 +276,87 @@ void main() {
 
     expect(find.text('Nickname is already taken.'), findsOneWidget);
     expect(find.byType(EditProfileView), findsOneWidget);
+  });
+
+  Future<void> fillPasswords(
+    WidgetTester tester, {
+    required String current,
+    required String newPassword,
+    required String confirm,
+  }) async {
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), current);
+    await tester.enterText(fields.at(1), newPassword);
+    await tester.enterText(fields.at(2), confirm);
+    await tester.tap(find.widgetWithText(FilledButton, 'Change password'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Change password saves a valid new password', (tester) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+
+    await tester.tap(find.text('Change password'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChangePasswordView), findsOneWidget);
+
+    await fillPasswords(
+      tester,
+      current: 'secret1',
+      newPassword: 'secret2',
+      confirm: 'secret2',
+    );
+
+    expect(repository.calls, ['changePassword']);
+    expect(find.text('Password changed'), findsOneWidget);
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Change password shows validation errors and does not save', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+    await tester.tap(find.text('Change password'));
+    await tester.pumpAndSettle();
+
+    await fillPasswords(tester, current: '', newPassword: '123', confirm: '1');
+    expect(find.text('Please enter your password'), findsOneWidget);
+    expect(find.text('Password must be at least 6 characters'), findsOneWidget);
+    expect(find.text('Passwords do not match'), findsOneWidget);
+
+    await fillPasswords(
+      tester,
+      current: 'secret1',
+      newPassword: 'secret1',
+      confirm: 'secret1',
+    );
+    expect(
+      find.text('New password must be different from the current one'),
+      findsOneWidget,
+    );
+
+    expect(repository.calls, isEmpty);
+    expect(find.byType(ChangePasswordView), findsOneWidget);
+  });
+
+  testWidgets('a wrong current password shows the error', (tester) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+    await tester.tap(find.text('Change password'));
+    await tester.pumpAndSettle();
+
+    repository.error = Exception('Current password is incorrect.');
+    await fillPasswords(
+      tester,
+      current: 'secret9',
+      newPassword: 'secret2',
+      confirm: 'secret2',
+    );
+
+    expect(find.text('Current password is incorrect.'), findsOneWidget);
+    expect(find.byType(ChangePasswordView), findsOneWidget);
   });
 
   testWidgets('hides the section when no one is signed in', (tester) async {
