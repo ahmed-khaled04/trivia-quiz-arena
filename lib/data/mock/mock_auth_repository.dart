@@ -65,12 +65,18 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Player> updateProfile({required String nickname}) async {
+  Future<Player> updateProfile({
+    required String nickname,
+    String? avatarId,
+  }) async {
     await simulateNetworkDelay();
     final player = _player;
     if (player == null) throw Exception('Please sign in again.');
     // Like register, the mock accepts any nickname; the real repository (MS2)
     // rejects one that is already taken.
-    return _player = player.copyWith(nickname: nickname.trim());
+    return _player = player.copyWith(
+      nickname: nickname.trim(),
+      avatarId: avatarId,
+    );
   }
 }

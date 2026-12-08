@@ -8,9 +8,11 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/utils/validators.dart';
 import '../view_models/auth_view_model.dart';
 import '../widgets/auth_snack_bar.dart';
+import '../widgets/avatar_picker.dart';
 import '../widgets/loading_button.dart';
 
-/// Edit Profile screen: lets the signed-in player change their nickname.
+/// Edit Profile screen: lets the signed-in player change their avatar and
+/// nickname.
 /// Opened from the Account section in Settings.
 class EditProfileView extends StatefulWidget {
   const EditProfileView({super.key});
@@ -25,6 +27,10 @@ class _EditProfileViewState extends State<EditProfileView> {
   late final _nicknameController = TextEditingController(
     text: context.read<AuthViewModel>().currentPlayer?.nickname ?? '',
   );
+  late String? _avatarId = context
+      .read<AuthViewModel>()
+      .currentPlayer
+      ?.avatarId;
 
   @override
   void dispose() {
@@ -36,7 +42,10 @@ class _EditProfileViewState extends State<EditProfileView> {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     final auth = context.read<AuthViewModel>();
-    final saved = await auth.updateNickname(_nicknameController.text);
+    final saved = await auth.updateProfile(
+      nickname: _nicknameController.text,
+      avatarId: _avatarId,
+    );
     if (!mounted) return;
     if (!saved) {
       showAuthError(context, auth.errorMessage);
@@ -44,7 +53,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Nickname saved')));
+      ..showSnackBar(const SnackBar(content: Text('Profile saved')));
     context.canPop() ? context.pop() : context.go(AppRoutes.settings);
   }
 
@@ -70,6 +79,26 @@ class _EditProfileViewState extends State<EditProfileView> {
               child: ListView(
                 padding: EdgeInsets.all(spacing.mdLg),
                 children: [
+                  Center(
+                    // Rebuilds as the nickname changes so the initial stays
+                    // in step while no avatar is picked.
+                    child: ListenableBuilder(
+                      listenable: _nicknameController,
+                      builder: (context, _) => PlayerAvatar(
+                        nickname: _nicknameController.text,
+                        avatarId: _avatarId,
+                        radius: 44,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: spacing.lg),
+                  Text('Avatar', style: textTheme.titleMedium),
+                  SizedBox(height: spacing.sm),
+                  AvatarPicker(
+                    selectedId: _avatarId,
+                    onSelected: (id) => setState(() => _avatarId = id),
+                  ),
+                  SizedBox(height: spacing.lg),
                   Text('Nickname', style: textTheme.titleMedium),
                   SizedBox(height: spacing.sm),
                   TextFormField(

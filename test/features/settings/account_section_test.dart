@@ -6,6 +6,7 @@ import 'package:quiz_arena/data/models/player.dart';
 import 'package:quiz_arena/features/auth/views/edit_profile_view.dart';
 import 'package:quiz_arena/features/auth/views/login_view.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
+import 'package:quiz_arena/features/settings/widgets/account_section.dart';
 
 import '../../helpers/fake_auth_repository.dart';
 import '../../helpers/test_app.dart';
@@ -181,10 +182,58 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.calls, ['updateProfile']);
-    expect(find.text('Nickname saved'), findsOneWidget);
+    expect(find.text('Profile saved'), findsOneWidget);
     expect(find.byType(SettingsView), findsOneWidget);
     expect(find.text('quiz_master'), findsOneWidget);
     expect(find.text('tester'), findsNothing);
+  });
+
+  testWidgets('picking an avatar and saving shows it on the account card', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+
+    // No avatar yet: the card shows the nickname initial.
+    expect(
+      find.descendant(
+        of: find.byType(AccountSection),
+        matching: find.text('T'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Rocket'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Rocket').last),
+      isSemantics(
+        label: 'Rocket',
+        isButton: true,
+        isSelected: true,
+        hasTapAction: true,
+      ),
+    );
+    // The preview at the top shows the picked avatar.
+    expect(find.bySemanticsLabel('Rocket avatar'), findsOneWidget);
+
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(repository.currentPlayer?.avatarId, 'rocket');
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AccountSection),
+        matching: find.byIcon(Icons.rocket_launch_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('an invalid nickname shows the rule and is not saved', (

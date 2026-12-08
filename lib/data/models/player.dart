@@ -4,6 +4,7 @@ class Player {
     required this.id,
     required this.nickname,
     this.email,
+    this.avatarId,
     this.isGuest = false,
     this.totalScore = 0,
     this.gamesPlayed = 0,
@@ -17,6 +18,7 @@ class Player {
     id: json['id'] as String,
     nickname: json['nickname'] as String,
     email: json['email'] as String?,
+    avatarId: json['avatarId'] as String?,
     isGuest: json['isGuest'] as bool? ?? false,
     totalScore: json['totalScore'] as int? ?? 0,
     gamesPlayed: json['gamesPlayed'] as int? ?? 0,
@@ -31,6 +33,9 @@ class Player {
 
   /// Account email; null for guests.
   final String? email;
+
+  /// Preset avatar chosen in Edit Profile; null shows the nickname initial.
+  final String? avatarId;
   final bool isGuest;
   final int totalScore;
   final int gamesPlayed;
@@ -48,6 +53,7 @@ class Player {
     String? id,
     String? nickname,
     String? email,
+    String? avatarId,
     bool? isGuest,
     int? totalScore,
     int? gamesPlayed,
@@ -59,6 +65,7 @@ class Player {
     id: id ?? this.id,
     nickname: nickname ?? this.nickname,
     email: email ?? this.email,
+    avatarId: avatarId ?? this.avatarId,
     isGuest: isGuest ?? this.isGuest,
     totalScore: totalScore ?? this.totalScore,
     gamesPlayed: gamesPlayed ?? this.gamesPlayed,
@@ -72,6 +79,7 @@ class Player {
     'id': id,
     'nickname': nickname,
     'email': email,
+    'avatarId': avatarId,
     'isGuest': isGuest,
     'totalScore': totalScore,
     'gamesPlayed': gamesPlayed,
@@ -87,6 +95,7 @@ class Player {
       other.id == id &&
       other.nickname == nickname &&
       other.email == email &&
+      other.avatarId == avatarId &&
       other.isGuest == isGuest &&
       other.totalScore == totalScore &&
       other.gamesPlayed == gamesPlayed &&
@@ -100,6 +109,7 @@ class Player {
     id,
     nickname,
     email,
+    avatarId,
     isGuest,
     totalScore,
     gamesPlayed,
