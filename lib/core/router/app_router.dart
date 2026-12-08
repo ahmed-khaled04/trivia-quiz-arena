@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/models/game_mode.dart';
 import '../game/game_config.dart';
+import '../../features/auth/views/edit_profile_view.dart';
 import '../../features/auth/views/forgot_password_view.dart';
 import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_view.dart';
@@ -143,6 +144,11 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
             path: 'gameplay',
             name: AppRoutes.gameplayPreferencesName,
             builder: (context, state) => const GameplayPreferencesView(),
+          ),
+          GoRoute(
+            path: 'edit-profile',
+            name: AppRoutes.editProfileName,
+            builder: (context, state) => const EditProfileView(),
           ),
         ],
       ),

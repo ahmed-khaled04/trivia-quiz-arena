@@ -87,6 +87,16 @@ class AccountSection extends StatelessWidget {
                     : null,
               ),
               const Divider(height: 1),
+              if (!player.isGuest) ...[
+                ListTile(
+                  enabled: !auth.isLoading,
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Edit profile'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.pushNamed(AppRoutes.editProfileName),
+                ),
+                const Divider(height: 1),
+              ],
               // Guests have no account to leave: they get a way to sign in.
               if (player.isGuest)
                 ListTile(
