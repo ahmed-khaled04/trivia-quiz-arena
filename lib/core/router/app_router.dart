@@ -22,6 +22,7 @@ import '../../features/packs/views/pack_edit_view.dart';
 import '../../features/packs/views/pack_preview_view.dart';
 import '../../features/packs/views/packs_view.dart';
 import '../../data/models/answer_record.dart';
+import '../../features/results/views/match_details_view.dart';
 import '../../features/results/views/mistakes_review_view.dart';
 import '../../features/results/views/results_view.dart';
 import '../../features/settings/views/about_view.dart';
@@ -163,6 +164,13 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
             final Challenge challenge => challenge,
             _ => null,
           },
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.matchDetails,
+        name: AppRoutes.matchDetailsName,
+        builder: (context, state) => MatchDetailsView(
+          matchId: state.pathParameters[AppRoutes.matchIdParam]!,
         ),
       ),
 

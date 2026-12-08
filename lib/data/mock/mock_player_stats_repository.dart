@@ -18,6 +18,17 @@ class MockPlayerStatsRepository implements PlayerStatsRepository {
     return List.unmodifiable(_matches);
   }
 
+  /// Searches the session's history, so matches saved this session are
+  /// found too.
+  @override
+  Future<MatchResult?> getMatch(String id) async {
+    await simulateNetworkDelay();
+    for (final match in _matches) {
+      if (match.id == id) return match;
+    }
+    return null;
+  }
+
   @override
   Future<List<CategoryAccuracy>> getCategoryAccuracy() async {
     await simulateNetworkDelay();

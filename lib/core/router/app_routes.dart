@@ -23,6 +23,7 @@ abstract final class AppRoutes {
   static const gameplayPreferences = '$settings/gameplay';
   static const notifications = '/notifications';
   static const challengeDetails = '/challenge';
+  static const matchDetails = '/match/:$matchIdParam';
 
   // Shell tabs.
   static const home = '/home';
@@ -48,6 +49,7 @@ abstract final class AppRoutes {
   static const gameplayPreferencesName = 'gameplayPreferences';
   static const notificationsName = 'notifications';
   static const challengeDetailsName = 'challengeDetails';
+  static const matchDetailsName = 'matchDetails';
   static const homeName = 'home';
   static const leaderboardName = 'leaderboard';
   static const packsName = 'packs';
@@ -57,9 +59,16 @@ abstract final class AppRoutes {
   static const modeParam = 'mode';
   static const packIdParam = 'id';
 
+  /// Path parameter of [matchDetails].
+  static const matchIdParam = 'matchId';
+
   /// `/setup?mode=<GameMode.name>`, e.g. `/setup?mode=passAndPlay`.
   static String setupFor(GameMode mode) =>
       Uri(path: setup, queryParameters: {modeParam: mode.name}).toString();
+
+  /// `/match/<matchId>`: one past match from the player's history.
+  static String matchDetailsFor(String matchId) =>
+      '/match/${Uri.encodeComponent(matchId)}';
 
   /// `/packs/edit` for a new pack, `/packs/edit?id=<packId>` to edit one.
   static String packEditFor([String? packId]) => Uri(

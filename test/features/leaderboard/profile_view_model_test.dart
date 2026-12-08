@@ -56,6 +56,9 @@ class _FakeStatsRepository implements PlayerStatsRepository {
   }
 
   @override
+  Future<MatchResult?> getMatch(String id) => throw UnimplementedError();
+
+  @override
   Future<void> saveMatch(MatchResult result) async {}
 }
 
