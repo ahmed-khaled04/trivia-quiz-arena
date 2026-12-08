@@ -10,6 +10,7 @@ import 'package:quiz_arena/data/repositories/auth_repository.dart';
 import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
 import 'package:quiz_arena/features/leaderboard/views/achievements_view.dart';
+import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
 
 import '../../helpers/fake_auth_repository.dart';
 import '../../helpers/test_app.dart';
@@ -156,5 +157,21 @@ void main() {
 
     expect(find.text('3 of 5 unlocked'), findsOneWidget);
     expect(stats.historyCalls, 2);
+  });
+
+  testWidgets('the trophy on Profile opens Achievements and back returns', (
+    tester,
+  ) async {
+    await _pumpApp(tester, const Size(400, 900), location: AppRoutes.profile);
+    expect(find.byType(ProfileView), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Achievements'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AchievementsView), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(AchievementsView), findsNothing);
+    expect(find.byType(ProfileView), findsOneWidget);
   });
 }
