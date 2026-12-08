@@ -35,6 +35,15 @@ Future<void> _pumpSettings(
   await tester.pumpAndSettle();
 }
 
+/// Scrolls the filled button labelled [label] into view and taps it; the
+/// account pages scroll on small phones.
+Future<void> _tapButton(WidgetTester tester, String label) async {
+  final button = find.widgetWithText(FilledButton, label);
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+}
+
 /// Taps the Sign out row, then the matching button in the confirmation
 /// dialog ("Sign out" or "Cancel").
 Future<void> _signOutAndAnswer(WidgetTester tester, String answer) async {
@@ -180,7 +189,7 @@ void main() {
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), '  quiz_master ');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await _tapButton(tester, 'Save');
     await tester.pumpAndSettle();
 
     expect(repository.calls, ['updateProfile']);
@@ -222,8 +231,7 @@ void main() {
     // The preview at the top shows the picked avatar.
     expect(find.bySemanticsLabel('Rocket avatar'), findsOneWidget);
 
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await _tapButton(tester, 'Save');
     await tester.pumpAndSettle();
 
     expect(repository.currentPlayer?.avatarId, 'rocket');
@@ -248,12 +256,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextFormField), 'ab');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await _tapButton(tester, 'Save');
     await tester.pumpAndSettle();
     expect(find.text('Nickname must be 3-15 characters'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField), '');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await _tapButton(tester, 'Save');
     await tester.pumpAndSettle();
     expect(find.text('Please choose a nickname'), findsOneWidget);
 
@@ -271,7 +279,7 @@ void main() {
 
     repository.error = Exception('Nickname is already taken.');
     await tester.enterText(find.byType(TextFormField), 'quiz_master');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await _tapButton(tester, 'Save');
     await tester.pumpAndSettle();
 
     expect(find.text('Nickname is already taken.'), findsOneWidget);
@@ -288,7 +296,7 @@ void main() {
     await tester.enterText(fields.at(0), current);
     await tester.enterText(fields.at(1), newPassword);
     await tester.enterText(fields.at(2), confirm);
-    await tester.tap(find.widgetWithText(FilledButton, 'Change password'));
+    await _tapButton(tester, 'Change password');
     await tester.pumpAndSettle();
   }
 
