@@ -13,7 +13,8 @@ import '../widgets/profile_header.dart';
 import '../widgets/profile_stats_row.dart';
 
 /// Profile tab: the player's nickname, lifetime stats, accuracy per
-/// category, friend challenges and match history, with a link to Settings.
+/// category, friend challenges and match history, with links to
+/// Achievements and Settings.
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
 
@@ -41,6 +42,11 @@ class _ProfileScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Profile'),
         actions: [
+          IconButton(
+            tooltip: 'Achievements',
+            icon: const Icon(Icons.emoji_events_outlined),
+            onPressed: () => context.push(AppRoutes.achievements),
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),

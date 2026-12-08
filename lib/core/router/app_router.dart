@@ -8,6 +8,7 @@ import '../../features/auth/views/forgot_password_view.dart';
 import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_view.dart';
 import '../../features/auth/views/splash_view.dart';
+import '../../features/auth/views/upgrade_account_view.dart';
 import '../../features/game/views/game_view.dart';
 import '../../features/game/views/gameplay_preferences_view.dart';
 import '../../features/game_setup/views/game_setup_view.dart';
@@ -15,6 +16,7 @@ import '../../features/game_setup/views/how_to_play_view.dart';
 import '../../features/home/views/home_view.dart';
 import '../../data/models/challenge.dart';
 import '../../features/leaderboard/views/challenge_details_view.dart';
+import '../../features/leaderboard/views/achievements_view.dart';
 import '../../features/leaderboard/views/leaderboard_view.dart';
 import '../../features/leaderboard/views/profile_view.dart';
 import '../../features/notifications/views/notifications_view.dart';
@@ -159,12 +161,23 @@ GoRouter createAppRouter({String initialLocation = AppRoutes.splash}) {
             name: AppRoutes.changePasswordName,
             builder: (context, state) => const ChangePasswordView(),
           ),
+          GoRoute(
+            path: 'upgrade-account',
+            name: AppRoutes.upgradeAccountName,
+            builder: (context, state) => const UpgradeAccountView(),
+          ),
         ],
       ),
       GoRoute(
         path: AppRoutes.notifications,
         name: AppRoutes.notificationsName,
         builder: (context, state) => const NotificationsView(),
+      ),
+      // Opened from Profile (M4 adds the link in the profile header).
+      GoRoute(
+        path: AppRoutes.achievements,
+        name: AppRoutes.achievementsName,
+        builder: (context, state) => const AchievementsView(),
       ),
       // The challenge is passed as the route's `extra`; it is lost on a web
       // refresh, and the page then shows "Challenge not available".

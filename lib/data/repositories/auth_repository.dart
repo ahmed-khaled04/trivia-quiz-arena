@@ -25,6 +25,11 @@ abstract interface class AuthRepository {
   /// A null [avatarId] keeps the current avatar.
   Future<Player> updateProfile({required String nickname, String? avatarId});
 
+  /// Turns the current guest into a real account, keeping their id and
+  /// progress. Throws [Exception] when the player is not a guest or the
+  /// details are rejected (e.g. the email is already used, in MS2).
+  Future<Player> upgradeGuest(String nickname, String email, String password);
+
   /// Replaces the signed-in player's password. Throws [Exception] when
   /// [currentPassword] is wrong or the player is a guest.
   Future<void> changePassword({

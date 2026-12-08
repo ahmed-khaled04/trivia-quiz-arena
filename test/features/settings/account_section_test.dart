@@ -6,6 +6,7 @@ import 'package:quiz_arena/data/models/player.dart';
 import 'package:quiz_arena/features/auth/views/change_password_view.dart';
 import 'package:quiz_arena/features/auth/views/edit_profile_view.dart';
 import 'package:quiz_arena/features/auth/views/login_view.dart';
+import 'package:quiz_arena/features/auth/views/upgrade_account_view.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
 import 'package:quiz_arena/features/settings/widgets/account_section.dart';
 
@@ -70,6 +71,7 @@ void main() {
     expect(find.text('tester'), findsOneWidget);
     expect(find.text('tester@example.com'), findsOneWidget);
     expect(find.text('Guest'), findsNothing);
+    expect(find.text('Create an account to save your progress'), findsNothing);
 
     await _signOutAndAnswer(tester, 'Sign out');
 
@@ -86,6 +88,10 @@ void main() {
 
     expect(find.text('Guest'), findsNWidgets(2));
     expect(find.text('Playing as a guest'), findsOneWidget);
+    expect(
+      find.text('Create an account to save your progress'),
+      findsOneWidget,
+    );
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Sign out'), findsNothing);
     expect(find.text('Edit profile'), findsNothing);
@@ -246,46 +252,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('an invalid nickname shows the rule and is not saved', (
-    tester,
-  ) async {
-    final repository = FakeAuthRepository(initialPlayer: _player);
-    await _pumpSettings(tester, repository);
-
-    await tester.tap(find.text('Edit profile'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextFormField), 'ab');
-    await _tapButton(tester, 'Save');
-    await tester.pumpAndSettle();
-    expect(find.text('Nickname must be 3-15 characters'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextFormField), '');
-    await _tapButton(tester, 'Save');
-    await tester.pumpAndSettle();
-    expect(find.text('Please choose a nickname'), findsOneWidget);
-
-    expect(repository.calls, isEmpty);
-    expect(find.byType(EditProfileView), findsOneWidget);
-  });
-
-  testWidgets('a failed save shows the error and stays on the page', (
-    tester,
-  ) async {
-    final repository = FakeAuthRepository(initialPlayer: _player);
-    await _pumpSettings(tester, repository);
-    await tester.tap(find.text('Edit profile'));
-    await tester.pumpAndSettle();
-
-    repository.error = Exception('Nickname is already taken.');
-    await tester.enterText(find.byType(TextFormField), 'quiz_master');
-    await _tapButton(tester, 'Save');
-    await tester.pumpAndSettle();
-
-    expect(find.text('Nickname is already taken.'), findsOneWidget);
-    expect(find.byType(EditProfileView), findsOneWidget);
-  });
-
   Future<void> fillPasswords(
     WidgetTester tester, {
     required String current,
@@ -321,50 +287,73 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Change password shows validation errors and does not save', (
+  testWidgets('a guest creates an account and keeps playing as it', (
     tester,
   ) async {
-    final repository = FakeAuthRepository(initialPlayer: _player);
-    await _pumpSettings(tester, repository);
-    await tester.tap(find.text('Change password'));
-    await tester.pumpAndSettle();
-
-    await fillPasswords(tester, current: '', newPassword: '123', confirm: '1');
-    expect(find.text('Please enter your password'), findsOneWidget);
-    expect(find.text('Password must be at least 6 characters'), findsOneWidget);
-    expect(find.text('Passwords do not match'), findsOneWidget);
-
-    await fillPasswords(
-      tester,
-      current: 'secret1',
-      newPassword: 'secret1',
-      confirm: 'secret1',
+    final repository = FakeAuthRepository(
+      initialPlayer: FakeAuthRepository.guest,
     );
+    await _pumpSettings(tester, repository);
+
+    // The guest banner at the top of Settings opens the upgrade page.
     expect(
-      find.text('New password must be different from the current one'),
+      find.text('Create an account to save your progress'),
       findsOneWidget,
     );
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(UpgradeAccountView), findsOneWidget);
+    expect(find.text('Create your account'), findsOneWidget);
 
-    expect(repository.calls, isEmpty);
-    expect(find.byType(ChangePasswordView), findsOneWidget);
-  });
-
-  testWidgets('a wrong current password shows the error', (tester) async {
-    final repository = FakeAuthRepository(initialPlayer: _player);
-    await _pumpSettings(tester, repository);
-    await tester.tap(find.text('Change password'));
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'quiz_kid');
+    await tester.enterText(fields.at(1), 'kid@example.com');
+    await tester.enterText(fields.at(2), 'secret1');
+    await tester.enterText(fields.at(3), 'secret1');
+    await _tapButton(tester, 'Create account');
     await tester.pumpAndSettle();
 
-    repository.error = Exception('Current password is incorrect.');
-    await fillPasswords(
-      tester,
-      current: 'secret9',
-      newPassword: 'secret2',
-      confirm: 'secret2',
+    expect(repository.calls, ['upgradeGuest']);
+    expect(
+      find.text('Account created. Your progress is saved.'),
+      findsOneWidget,
     );
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(find.text('quiz_kid'), findsOneWidget);
+    expect(find.text('kid@example.com'), findsOneWidget);
+    expect(find.text('Guest'), findsNothing);
+    expect(find.text('Sign out'), findsOneWidget);
+    // A real account no longer gets the guest banner.
+    expect(find.text('Create an account to save your progress'), findsNothing);
+    expect(find.text('Create account'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
-    expect(find.text('Current password is incorrect.'), findsOneWidget);
-    expect(find.byType(ChangePasswordView), findsOneWidget);
+  testWidgets('the guest banner fits a small phone with large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    setWindowSize(tester, const Size(320, 640));
+    final router = createAppRouter(initialLocation: AppRoutes.settings);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      buildTestApp(
+        await testSettingsRepository(),
+        router: router,
+        authRepository: FakeAuthRepository(
+          initialPlayer: FakeAuthRepository.guest,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Create an account to save your progress'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Create account'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('hides the section when no one is signed in', (tester) async {

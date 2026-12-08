@@ -23,7 +23,9 @@ abstract final class AppRoutes {
   static const gameplayPreferences = '$settings/gameplay';
   static const editProfile = '$settings/edit-profile';
   static const changePassword = '$settings/change-password';
+  static const upgradeAccount = '$settings/upgrade-account';
   static const notifications = '/notifications';
+  static const achievements = '/achievements';
   static const challengeDetails = '/challenge';
   static const matchDetails = '/match/:$matchIdParam';
 
@@ -51,7 +53,9 @@ abstract final class AppRoutes {
   static const gameplayPreferencesName = 'gameplayPreferences';
   static const editProfileName = 'editProfile';
   static const changePasswordName = 'changePassword';
+  static const upgradeAccountName = 'upgradeAccount';
   static const notificationsName = 'notifications';
+  static const achievementsName = 'achievements';
   static const challengeDetailsName = 'challengeDetails';
   static const matchDetailsName = 'matchDetails';
   static const homeName = 'home';

@@ -73,6 +73,20 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Player> upgradeGuest(
+    String nickname,
+    String email,
+    String password,
+  ) async {
+    await _step('upgradeGuest');
+    return _player = (_player ?? guest).copyWith(
+      nickname: nickname,
+      email: email,
+      isGuest: false,
+    );
+  }
+
+  @override
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
