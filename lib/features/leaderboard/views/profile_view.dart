@@ -7,11 +7,12 @@ import '../../../core/theme/theme_context.dart';
 import '../view_models/profile_view_model.dart';
 import '../widgets/accuracy_chart.dart';
 import '../widgets/challenges_section.dart';
+import '../widgets/match_history_list.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_stats_row.dart';
 
 /// Profile tab: the player's nickname, lifetime stats, accuracy per
-/// category and friend challenges, with a link to Settings.
+/// category, friend challenges and match history, with a link to Settings.
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
 
@@ -75,6 +76,11 @@ class _ProfileScreen extends StatelessWidget {
                   received: vm.receivedChallenges,
                   sent: vm.sentChallenges,
                 ),
+              ),
+              SizedBox(height: spacing.lg),
+              _Section(
+                title: 'Match history',
+                child: MatchHistoryList(matches: vm.matchHistory),
               ),
             ] else if (vm.errorMessage != null && !vm.isLoading)
               _SectionError(message: vm.errorMessage!, onRetry: vm.load)

@@ -2,13 +2,14 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/models/category_accuracy.dart';
 import '../../../data/models/challenge.dart';
+import '../../../data/models/match_result.dart';
 import '../../../data/models/player.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/challenge_repository.dart';
 import '../../../data/repositories/player_stats_repository.dart';
 
 /// State of the Profile tab: the signed-in player's nickname, lifetime
-/// stats, accuracy per category and friend challenges.
+/// stats, accuracy per category, friend challenges and match history.
 ///
 /// Screen-scoped: ProfileView creates it and calls [load] once.
 class ProfileViewModel extends ChangeNotifier {
@@ -32,6 +33,7 @@ class ProfileViewModel extends ChangeNotifier {
   List<CategoryAccuracy> _categoryAccuracy = const [];
   List<Challenge> _sentChallenges = const [];
   List<Challenge> _receivedChallenges = const [];
+  List<MatchResult> _matchHistory = const [];
   Future<void>? _pendingLoad;
   bool _disposed = false;
 
@@ -71,6 +73,9 @@ class ProfileViewModel extends ChangeNotifier {
   /// Challenges friends sent to the player, newest first.
   List<Challenge> get receivedChallenges => _receivedChallenges;
 
+  /// The player's finished matches, newest first.
+  List<MatchResult> get matchHistory => _matchHistory;
+
   /// Loads the player and their stats. Calls made while a load is running
   /// share that load instead of starting another one.
   Future<void> load() => _pendingLoad ??= _load().whenComplete(() {
@@ -86,18 +91,22 @@ class ProfileViewModel extends ChangeNotifier {
     _notify();
 
     try {
-      // The three requests run at the same time; if any fails, the whole
+      // The four requests run at the same time; if any fails, the whole
       // load fails and the catch below reports it.
-      final (accuracy, sent, received) = await (
+      final (accuracy, sent, received, history) = await (
         _statsRepository.getCategoryAccuracy(),
         _challengeRepository.getSentChallenges(),
         _challengeRepository.getReceivedChallenges(),
+        _statsRepository.getMatchHistory(),
       ).wait;
       _categoryAccuracy = List.unmodifiable(
         accuracy.where((category) => category.total > 0),
       );
       _sentChallenges = _newestFirst(sent);
       _receivedChallenges = _newestFirst(received);
+      _matchHistory = List.unmodifiable(
+        [...history]..sort((a, b) => b.playedAt.compareTo(a.playedAt)),
+      );
       _hasLoaded = true;
     } catch (_) {
       // Keep whatever was shown before; only report the failure.

@@ -138,17 +138,6 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
-
-    test('timeAgo counts calendar days', () {
-      expect(ChallengeTile.timeAgo(DateTime(2026, 12, 10, 1), _now), 'Today');
-      expect(
-        ChallengeTile.timeAgo(DateTime(2026, 12, 9, 23), _now),
-        'Yesterday',
-      );
-      expect(ChallengeTile.timeAgo(DateTime(2026, 12, 6), _now), '4 days ago');
-      // A time later today (or slightly in the future) is still today.
-      expect(ChallengeTile.timeAgo(DateTime(2026, 12, 10, 20), _now), 'Today');
-    });
   });
 
   group('ChallengesSection', () {

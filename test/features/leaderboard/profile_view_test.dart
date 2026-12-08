@@ -15,6 +15,7 @@ import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/accuracy_chart.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/challenge_tile.dart';
+import 'package:quiz_arena/features/leaderboard/widgets/match_history_tile.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
 
 import '../../helpers/fake_auth_repository.dart';
@@ -45,7 +46,10 @@ class _FakeStatsRepository implements PlayerStatsRepository {
   }
 
   @override
-  Future<List<MatchResult>> getMatchHistory() async => const [];
+  Future<List<MatchResult>> getMatchHistory() async {
+    if (fail) throw Exception('offline');
+    return const [];
+  }
 
   @override
   Future<void> saveMatch(MatchResult result) async {}
@@ -172,5 +176,22 @@ void main() {
     await tester.scrollUntilVisible(find.text('To TriviaQueen'), 300);
     expect(find.text('Waiting'), findsOneWidget);
     expect(find.byType(ChallengeTile), findsWidgets);
+  });
+
+  testWidgets('lists past matches under Match history', (tester) async {
+    setWindowSize(tester, const Size(390, 844));
+    await _openProfile(tester, _player);
+
+    await tester.scrollUntilVisible(find.text('Match history'), 300);
+    // From the mock repository: the newest match is a hard Science:
+    // Computers solo game.
+    await tester.scrollUntilVisible(find.byType(MatchHistoryTile).first, 300);
+    expect(
+      find.descendant(
+        of: find.byType(MatchHistoryTile).first,
+        matching: find.text('Science: Computers'),
+      ),
+      findsOneWidget,
+    );
   });
 }
