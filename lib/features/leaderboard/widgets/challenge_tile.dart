@@ -4,6 +4,7 @@ import '../../../core/theme/theme_context.dart';
 import '../../../core/widgets/info_pill.dart';
 import '../../../data/models/challenge.dart';
 import 'player_avatar.dart';
+import 'time_ago.dart';
 
 /// One friend challenge: who it is with, what was played, when, a status
 /// chip and both scores (the player's first).
@@ -22,20 +23,6 @@ class ChallengeTile extends StatelessWidget {
   /// The opponent's score, or null if they have not played yet.
   static int? opponentScoreOf(Challenge c) =>
       c.isSent ? c.receiverScore : c.senderScore;
-
-  /// "Today", "Yesterday" or "N days ago", counted in calendar days.
-  static String timeAgo(DateTime then, DateTime now) {
-    final hours = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).difference(DateTime(then.year, then.month, then.day)).inHours;
-    // Rounding hours keeps a daylight-saving day (23 or 25 h) at one day.
-    final d = (hours / 24).round();
-    if (d <= 0) return 'Today';
-    if (d == 1) return 'Yesterday';
-    return '$d days ago';
-  }
 
   @override
   Widget build(BuildContext context) {

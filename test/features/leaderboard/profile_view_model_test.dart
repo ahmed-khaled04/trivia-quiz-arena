@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/data/models/category_accuracy.dart';
 import 'package:quiz_arena/data/models/challenge.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
+import 'package:quiz_arena/data/models/game_mode.dart';
 import 'package:quiz_arena/data/models/match_result.dart';
 import 'package:quiz_arena/data/models/player.dart';
 import 'package:quiz_arena/data/repositories/challenge_repository.dart';
@@ -37,6 +38,9 @@ class _FakeStatsRepository implements PlayerStatsRepository {
   int loads = 0;
   List<CategoryAccuracy> accuracy = const [_science, _history];
 
+  /// Oldest first, to check the view-model sorts newest first.
+  List<MatchResult> history = [_match('m-old', 6), _match('m-new', 0)];
+
   @override
   Future<List<CategoryAccuracy>> getCategoryAccuracy() async {
     loads++;
@@ -45,11 +49,24 @@ class _FakeStatsRepository implements PlayerStatsRepository {
   }
 
   @override
-  Future<List<MatchResult>> getMatchHistory() async => const [];
+  Future<List<MatchResult>> getMatchHistory() async {
+    if (fail) throw Exception('offline');
+    return history;
+  }
 
   @override
   Future<void> saveMatch(MatchResult result) async {}
 }
+
+MatchResult _match(String id, int daysAgo) => MatchResult(
+  id: id,
+  mode: GameMode.solo,
+  category: 'History',
+  difficulty: Difficulty.easy,
+  playedAt: DateTime(2026, 12, 10 - daysAgo),
+  totalScore: 300,
+  answers: const [],
+);
 
 Challenge _challenge(String id, int daysAgo, {bool received = false}) =>
     Challenge(
@@ -260,5 +277,13 @@ void main() {
       expect(vm.hasData, isFalse);
       expect(vm.errorMessage, isNotNull);
     });
+  });
+
+  test('loads the match history, newest first', () async {
+    final vm = _vm();
+
+    await vm.load();
+
+    expect(vm.matchHistory.map((m) => m.id), ['m-new', 'm-old']);
   });
 }

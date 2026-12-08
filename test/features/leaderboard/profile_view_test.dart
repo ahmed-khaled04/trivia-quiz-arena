@@ -15,6 +15,7 @@ import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/accuracy_chart.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/challenge_tile.dart';
+import 'package:quiz_arena/features/leaderboard/widgets/match_history_tile.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
 
 import '../../helpers/fake_auth_repository.dart';
@@ -45,7 +46,10 @@ class _FakeStatsRepository implements PlayerStatsRepository {
   }
 
   @override
-  Future<List<MatchResult>> getMatchHistory() async => const [];
+  Future<List<MatchResult>> getMatchHistory() async {
+    if (fail) throw Exception('offline');
+    return const [];
+  }
 
   @override
   Future<void> saveMatch(MatchResult result) async {}
@@ -72,6 +76,13 @@ Future<void> _openWithStats(
   );
   await tester.pumpAndSettle();
 }
+
+/// The divider between Profile's two columns (the navigation rail of the
+/// app shell has its own).
+final _profileDivider = find.descendant(
+  of: find.byType(ProfileView),
+  matching: find.byType(VerticalDivider),
+);
 
 /// The full app opened on the Profile tab with [player] signed in.
 Future<void> _openProfile(WidgetTester tester, Player player) async {
@@ -172,5 +183,86 @@ void main() {
     await tester.scrollUntilVisible(find.text('To TriviaQueen'), 300);
     expect(find.text('Waiting'), findsOneWidget);
     expect(find.byType(ChallengeTile), findsWidgets);
+  });
+
+  testWidgets('lists past matches under Match history', (tester) async {
+    setWindowSize(tester, const Size(390, 844));
+    await _openProfile(tester, _player);
+
+    await tester.scrollUntilVisible(find.text('Match history'), 300);
+    // From the mock repository: the newest match is a hard Science:
+    // Computers solo game.
+    await tester.scrollUntilVisible(find.byType(MatchHistoryTile).first, 300);
+    expect(
+      find.descendant(
+        of: find.byType(MatchHistoryTile).first,
+        matching: find.text('Science: Computers'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  group('wide layout', () {
+    testWidgets('on a tablet, stats and chart sit left of challenges and '
+        'history', (tester) async {
+      setWindowSize(tester, const Size(1024, 768));
+      await _openProfile(tester, _player);
+
+      final statsX = tester.getCenter(find.text('Games played')).dx;
+      final chartX = tester.getCenter(find.text('Accuracy by category')).dx;
+      final challengesX = tester.getCenter(find.text('Challenges')).dx;
+      expect(chartX, lessThan(challengesX));
+      expect(statsX, lessThan(challengesX));
+      expect(_profileDivider, findsOneWidget);
+
+      // Match history is in the right column, under Challenges.
+      await tester.scrollUntilVisible(
+        find.text('Match history'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        tester.getCenter(find.text('Match history')).dx,
+        closeTo(challengesX, 1),
+      );
+    });
+
+    testWidgets('a failed load shows one Try again, on the right', (
+      tester,
+    ) async {
+      setWindowSize(tester, const Size(1024, 768));
+      final stats = _FakeStatsRepository()..fail = true;
+      await _openWithStats(tester, stats);
+
+      expect(find.text('Try again'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('Try again')).dx,
+        greaterThan(tester.getCenter(find.text('QuizNinja')).dx),
+      );
+
+      stats.fail = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Challenges'), findsOneWidget);
+      expect(find.byType(BarChart), findsOneWidget);
+    });
+
+    testWidgets('rotating keeps the loaded data without reloading', (
+      tester,
+    ) async {
+      setWindowSize(tester, const Size(390, 844));
+      final stats = _FakeStatsRepository();
+      await _openWithStats(tester, stats);
+      expect(stats.loads, 1);
+
+      setWindowSize(tester, const Size(844, 390));
+      await tester.pumpAndSettle();
+
+      expect(_profileDivider, findsOneWidget);
+      expect(find.text('Challenges'), findsOneWidget);
+      expect(stats.loads, 1);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
