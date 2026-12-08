@@ -32,6 +32,21 @@ Future<void> _pumpSettings(
   await tester.pumpAndSettle();
 }
 
+/// Taps the Sign out row, then the matching button in the confirmation
+/// dialog ("Sign out" or "Cancel").
+Future<void> _signOutAndAnswer(WidgetTester tester, String answer) async {
+  await tester.tap(find.text('Sign out'));
+  await tester.pumpAndSettle();
+  expect(find.text('Sign out?'), findsOneWidget);
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(TextButton, answer),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('shows the signed-in player and signs out to login', (
     tester,
@@ -44,8 +59,7 @@ void main() {
     expect(find.text('tester@example.com'), findsOneWidget);
     expect(find.text('Guest'), findsNothing);
 
-    await tester.tap(find.text('Sign out'));
-    await tester.pumpAndSettle();
+    await _signOutAndAnswer(tester, 'Sign out');
 
     expect(repository.calls, ['signOut']);
     expect(find.byType(LoginView), findsOneWidget);
@@ -60,7 +74,8 @@ void main() {
 
     expect(find.text('Guest'), findsNWidgets(2));
     expect(find.text('Playing as a guest'), findsOneWidget);
-    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Sign out'), findsNothing);
   });
 
   testWidgets('a failed sign-out shows the error and stays on Settings', (
@@ -70,12 +85,64 @@ void main() {
       ..error = Exception('No connection.');
     await _pumpSettings(tester, repository);
 
-    await tester.tap(find.text('Sign out'));
-    await tester.pumpAndSettle();
+    await _signOutAndAnswer(tester, 'Sign out');
 
     expect(find.text('No connection.'), findsOneWidget);
     expect(find.byType(SettingsView), findsOneWidget);
     expect(find.text('tester'), findsOneWidget);
+  });
+
+  testWidgets('cancelling the confirmation keeps the player signed in', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out?'), findsOneWidget);
+    expect(find.text('You can sign back in at any time.'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign out?'), findsNothing);
+    expect(repository.calls, isEmpty);
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(find.text('tester'), findsOneWidget);
+  });
+
+  testWidgets('tapping outside the confirmation does not sign out', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign out?'), findsNothing);
+    expect(repository.calls, isEmpty);
+    expect(find.text('tester'), findsOneWidget);
+  });
+
+  testWidgets('guests tap Sign in to open login without signing out', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(
+      initialPlayer: FakeAuthRepository.guest,
+    );
+    await _pumpSettings(tester, repository);
+
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign out?'), findsNothing);
+    expect(repository.calls, isEmpty);
+    expect(find.byType(LoginView), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('hides the section when no one is signed in', (tester) async {
