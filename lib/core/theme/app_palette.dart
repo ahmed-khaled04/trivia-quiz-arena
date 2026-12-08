@@ -17,6 +17,11 @@ class AppPalette {
   static const error = Color(0xFFF75555);
   static const warning = Color(0xFFFACC15);
 
+  // Leaderboard medals (1st, 2nd, 3rd)
+  static const gold = Color(0xFFFFC107);
+  static const silver = Color(0xFFB0BEC5);
+  static const bronze = Color(0xFFCD7F32);
+
   static const white = Color(0xFFFFFFFF);
 
   // Light greys (surfaces, borders, text)

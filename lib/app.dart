@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'core/router/app_router.dart';
+import 'core/theme/app_scroll_behavior.dart';
 import 'core/theme/app_theme.dart';
 import 'features/settings/view_models/theme_view_model.dart';
 
@@ -39,6 +40,7 @@ class _QuizArenaAppState extends State<QuizArenaApp> {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
+      scrollBehavior: const AppScrollBehavior(),
       routerConfig: _router,
     );
   }

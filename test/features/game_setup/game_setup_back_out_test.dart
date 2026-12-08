@@ -49,6 +49,9 @@ class _NoopStatsRepository implements PlayerStatsRepository {
   Future<List<MatchResult>> getMatchHistory() async => const [];
 
   @override
+  Future<MatchResult?> getMatch(String id) async => null;
+
+  @override
   Future<List<CategoryAccuracy>> getCategoryAccuracy() async => const [];
 
   @override
