@@ -17,7 +17,7 @@ class MockAuthRepository implements AuthRepository {
     if (email.trim().isEmpty || password.length < 6) {
       throw Exception('Invalid email or password.');
     }
-    return _player = MockData.currentPlayer;
+    return _player = MockData.currentPlayer.copyWith(email: email.trim());
   }
 
   @override
@@ -35,7 +35,11 @@ class MockAuthRepository implements AuthRepository {
     // Nickname format is checked by Validators.nickname in the UI. Uniqueness
     // is a server-side rule: the real repository (MS2) rejects a taken
     // nickname by throwing, while this mock accepts every nickname.
-    return _player = Player(id: MockData.newId('p'), nickname: nickname.trim());
+    return _player = Player(
+      id: MockData.newId('p'),
+      nickname: nickname.trim(),
+      email: email.trim(),
+    );
   }
 
   @override

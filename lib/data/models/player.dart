@@ -3,6 +3,7 @@ class Player {
   const Player({
     required this.id,
     required this.nickname,
+    this.email,
     this.isGuest = false,
     this.totalScore = 0,
     this.gamesPlayed = 0,
@@ -15,6 +16,7 @@ class Player {
   factory Player.fromJson(Map<String, dynamic> json) => Player(
     id: json['id'] as String,
     nickname: json['nickname'] as String,
+    email: json['email'] as String?,
     isGuest: json['isGuest'] as bool? ?? false,
     totalScore: json['totalScore'] as int? ?? 0,
     gamesPlayed: json['gamesPlayed'] as int? ?? 0,
@@ -26,6 +28,9 @@ class Player {
 
   final String id;
   final String nickname;
+
+  /// Account email; null for guests.
+  final String? email;
   final bool isGuest;
   final int totalScore;
   final int gamesPlayed;
@@ -42,6 +47,7 @@ class Player {
   Player copyWith({
     String? id,
     String? nickname,
+    String? email,
     bool? isGuest,
     int? totalScore,
     int? gamesPlayed,
@@ -52,6 +58,7 @@ class Player {
   }) => Player(
     id: id ?? this.id,
     nickname: nickname ?? this.nickname,
+    email: email ?? this.email,
     isGuest: isGuest ?? this.isGuest,
     totalScore: totalScore ?? this.totalScore,
     gamesPlayed: gamesPlayed ?? this.gamesPlayed,
@@ -64,6 +71,7 @@ class Player {
   Map<String, dynamic> toJson() => {
     'id': id,
     'nickname': nickname,
+    'email': email,
     'isGuest': isGuest,
     'totalScore': totalScore,
     'gamesPlayed': gamesPlayed,
@@ -78,6 +86,7 @@ class Player {
       other is Player &&
       other.id == id &&
       other.nickname == nickname &&
+      other.email == email &&
       other.isGuest == isGuest &&
       other.totalScore == totalScore &&
       other.gamesPlayed == gamesPlayed &&
@@ -90,6 +99,7 @@ class Player {
   int get hashCode => Object.hash(
     id,
     nickname,
+    email,
     isGuest,
     totalScore,
     gamesPlayed,
