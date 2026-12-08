@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/utils/validators.dart';
 import '../view_models/auth_view_model.dart';
+import '../widgets/auth_snack_bar.dart';
+import '../widgets/loading_button.dart';
 
 /// Edit Profile screen: lets the signed-in player change their nickname.
 /// Opened from the Account section in Settings.
@@ -28,10 +32,29 @@ class _EditProfileViewState extends State<EditProfileView> {
     super.dispose();
   }
 
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    final auth = context.read<AuthViewModel>();
+    final saved = await auth.updateNickname(_nicknameController.text);
+    if (!mounted) return;
+    if (!saved) {
+      showAuthError(context, auth.errorMessage);
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Nickname saved')));
+    context.canPop() ? context.pop() : context.go(AppRoutes.settings);
+  }
+
   @override
   Widget build(BuildContext context) {
     final spacing = context.spacing;
     final textTheme = context.textTheme;
+    final saving =
+        context.watch<AuthViewModel>().pendingAction ==
+        AuthAction.updateProfile;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Edit profile')),
@@ -55,11 +78,19 @@ class _EditProfileViewState extends State<EditProfileView> {
                     autocorrect: false,
                     autofillHints: const [AutofillHints.nickname],
                     maxLength: Validators.maxNicknameLength,
+                    validator: Validators.nickname,
+                    onFieldSubmitted: (_) => _save(),
                     decoration: const InputDecoration(
                       hintText: 'Nickname',
                       helperText: 'Letters, digits and _ only',
                       prefixIcon: Icon(Icons.badge_outlined),
                     ),
+                  ),
+                  SizedBox(height: spacing.lg),
+                  LoadingButton(
+                    label: 'Save',
+                    isLoading: saving,
+                    onPressed: _save,
                   ),
                 ],
               ),

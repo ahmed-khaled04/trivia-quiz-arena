@@ -170,6 +170,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('saving a new nickname updates the account card', (tester) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '  quiz_master ');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, ['updateProfile']);
+    expect(find.text('Nickname saved'), findsOneWidget);
+    expect(find.byType(SettingsView), findsOneWidget);
+    expect(find.text('quiz_master'), findsOneWidget);
+    expect(find.text('tester'), findsNothing);
+  });
+
+  testWidgets('an invalid nickname shows the rule and is not saved', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), 'ab');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nickname must be 3-15 characters'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), '');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please choose a nickname'), findsOneWidget);
+
+    expect(repository.calls, isEmpty);
+    expect(find.byType(EditProfileView), findsOneWidget);
+  });
+
+  testWidgets('a failed save shows the error and stays on the page', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(initialPlayer: _player);
+    await _pumpSettings(tester, repository);
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+
+    repository.error = Exception('Nickname is already taken.');
+    await tester.enterText(find.byType(TextFormField), 'quiz_master');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nickname is already taken.'), findsOneWidget);
+    expect(find.byType(EditProfileView), findsOneWidget);
+  });
+
   testWidgets('hides the section when no one is signed in', (tester) async {
     await _pumpSettings(tester, FakeAuthRepository());
 

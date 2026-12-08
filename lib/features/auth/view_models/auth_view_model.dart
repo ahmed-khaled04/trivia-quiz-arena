@@ -5,7 +5,14 @@ import '../../../data/repositories/auth_repository.dart';
 
 /// The auth operation currently running, so each screen can show a spinner
 /// on the button the player actually pressed.
-enum AuthAction { signIn, register, passwordReset, guest, signOut }
+enum AuthAction {
+  signIn,
+  register,
+  passwordReset,
+  guest,
+  signOut,
+  updateProfile,
+}
 
 /// App-wide session state: the signed-in player plus loading / error state
 /// for the auth screens.
@@ -64,6 +71,14 @@ class AuthViewModel extends ChangeNotifier {
     await _repository.signOut();
     _currentPlayer = null;
   });
+
+  /// Saves a new nickname for the signed-in player.
+  Future<bool> updateNickname(String nickname) =>
+      _run(AuthAction.updateProfile, () async {
+        _currentPlayer = await _repository.updateProfile(
+          nickname: nickname.trim(),
+        );
+      });
 
   /// Runs [task] with loading / error bookkeeping. Ignores the call (returns
   /// false) while another operation is still running.

@@ -18,4 +18,9 @@ abstract interface class AuthRepository {
   Future<Player> signInAsGuest();
 
   Future<void> signOut();
+
+  /// Saves changes to the signed-in player's profile and returns the updated
+  /// player. Throws [Exception] when no one is signed in or the change is
+  /// rejected (e.g. the nickname is already taken, in MS2).
+  Future<Player> updateProfile({required String nickname});
 }
