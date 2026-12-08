@@ -19,6 +19,8 @@ import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/accuracy_chart.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/challenge_tile.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/match_history_tile.dart';
+import 'package:quiz_arena/features/results/views/match_details_view.dart';
+import 'package:quiz_arena/features/results/widgets/results_summary_card.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
 
 import '../../helpers/fake_auth_repository.dart';
@@ -251,6 +253,34 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('tapping a past match opens its details, full screen', (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(390, 844));
+    await _openProfile(tester, _player);
+
+    // From the mock repository: the newest match is a hard Science:
+    // Computers solo game worth 560 points.
+    await tester.scrollUntilVisible(find.text('Match history'), 300);
+    await tester.scrollUntilVisible(find.byType(MatchHistoryTile).first, 300);
+    await tester.tap(find.byType(MatchHistoryTile).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MatchDetailsView), findsOneWidget);
+    expect(find.byType(ResultsSummaryCard), findsOneWidget);
+    expect(find.text('Science: Computers'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('results-score'))).data,
+      '560',
+    );
+    // Above the shell: no bottom navigation bar.
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileView), findsOneWidget);
   });
 
   group('wide layout', () {

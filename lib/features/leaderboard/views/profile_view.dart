@@ -91,7 +91,11 @@ class _ProfileBody extends StatelessWidget {
     );
     final history = _Section(
       title: 'Match history',
-      child: MatchHistoryList(matches: vm.matchHistory),
+      child: MatchHistoryList(
+        matches: vm.matchHistory,
+        onMatchTap: (match) =>
+            context.push(AppRoutes.matchDetailsFor(match.id)),
+      ),
     );
     // Before the first successful load: a spinner, or the error with retry.
     final Widget status = vm.errorMessage != null && !vm.isLoading
