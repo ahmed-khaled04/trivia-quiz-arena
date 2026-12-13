@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,7 @@ import 'data/mock/mock_leaderboard_repository.dart';
 import 'data/mock/mock_pack_repository.dart';
 import 'data/mock/mock_player_stats_repository.dart';
 import 'data/mock/mock_quiz_repository.dart';
+import 'data/remote/api_client.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/challenge_repository.dart';
 import 'data/repositories/leaderboard_repository.dart';
@@ -37,8 +39,15 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        // Environment config; the Dio client (next task) reads it.
+        // Environment config; the Dio client below reads it.
         Provider<AppConfig>.value(value: appConfig),
+
+        // The one shared Dio client. Only repositories/data sources read it,
+        // never screens or view-models.
+        Provider<Dio>(
+          create: (_) => createDio(appConfig),
+          dispose: (_, dio) => dio.close(),
+        ),
 
         // Repositories are registered by their abstract type, so view-models
         // only depend on the interface. MS1 uses mocks; MS2 swaps in the real
