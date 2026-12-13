@@ -4,7 +4,7 @@ import 'package:sqflite_common/sqlite_api.dart';
 
 import '../models/question_pack.dart';
 
-/// Reads question packs and their questions from SQLite.
+/// Reads, saves and deletes question packs and their questions in SQLite.
 ///
 /// Uses the `question_packs` and `pack_questions` tables created by
 /// AppDatabase. `updated_at` is stored in milliseconds since epoch, and each
@@ -12,7 +12,46 @@ import '../models/question_pack.dart';
 class PackDao {
   PackDao(this._db);
 
-  final DatabaseExecutor _db;
+  final Database _db;
+
+  /// Saves [pack] for [ownerId], replacing any older copy of it and all of
+  /// its old questions. Everything is written in one transaction, so a pack
+  /// is never left half saved.
+  Future<void> savePack(QuestionPack pack, {required String ownerId}) {
+    return _db.transaction((txn) async {
+      await txn.delete(
+        'pack_questions',
+        where: 'pack_id = ?',
+        whereArgs: [pack.id],
+      );
+      await txn.insert('question_packs', {
+        'id': pack.id,
+        'owner_id': ownerId,
+        'title': pack.title,
+        'description': pack.description,
+        'author_name': pack.authorName,
+        'is_shared': pack.isShared ? 1 : 0,
+        'updated_at': pack.updatedAt.millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      for (var i = 0; i < pack.questions.length; i++) {
+        final question = pack.questions[i];
+        await txn.insert('pack_questions', {
+          'id': question.id,
+          'pack_id': pack.id,
+          'position': i,
+          'text': question.text,
+          'options': jsonEncode(question.options),
+          'correct_index': question.correctIndex,
+        });
+      }
+    });
+  }
+
+  /// Deletes the pack with [id]. Its questions are removed by the
+  /// `ON DELETE CASCADE` foreign key on `pack_questions`.
+  Future<void> deletePack(String id) {
+    return _db.delete('question_packs', where: 'id = ?', whereArgs: [id]);
+  }
 
   /// The packs owned by [ownerId], most recently updated first, each with
   /// its questions in order.
