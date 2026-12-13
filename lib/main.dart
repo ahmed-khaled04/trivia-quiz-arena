@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'core/config/app_config.dart';
 import 'data/mock/mock_auth_repository.dart';
 import 'data/mock/mock_challenge_repository.dart';
 import 'data/mock/mock_data.dart';
@@ -30,9 +31,15 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final settingsRepository = SharedPrefsSettingsRepository(prefs);
 
+  // Chosen with --dart-define=ENV=dev|prod (defaults to dev).
+  final appConfig = AppConfig.current;
+
   runApp(
     MultiProvider(
       providers: [
+        // Environment config; the Dio client (next task) reads it.
+        Provider<AppConfig>.value(value: appConfig),
+
         // Repositories are registered by their abstract type, so view-models
         // only depend on the interface. MS1 uses mocks; MS2 swaps in the real
         // implementations here without touching any view or view-model.
