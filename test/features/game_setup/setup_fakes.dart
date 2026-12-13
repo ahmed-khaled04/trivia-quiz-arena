@@ -134,6 +134,7 @@ class FakeSettingsRepository implements SettingsRepository {
   SettingsLanguage language = SettingsLanguage.english;
   Set<NotificationPreference> notificationPrefs = {};
   bool onboardingSeen = true;
+  String? apiToken;
 
   @override
   ThemeMode loadThemeMode() => themeMode;
@@ -167,4 +168,10 @@ class FakeSettingsRepository implements SettingsRepository {
   @override
   Future<void> saveGameplayPrefs(GameplayPrefs prefs) async =>
       gameplayPrefs = prefs;
+
+  @override
+  String? loadApiToken() => apiToken;
+
+  @override
+  Future<void> saveApiToken(String? token) async => apiToken = token;
 }

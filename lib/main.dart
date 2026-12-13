@@ -13,6 +13,7 @@ import 'data/mock/mock_pack_repository.dart';
 import 'data/mock/mock_player_stats_repository.dart';
 import 'data/mock/mock_quiz_repository.dart';
 import 'data/remote/api_client.dart';
+import 'data/remote/interceptors/token_interceptor.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/challenge_repository.dart';
 import 'data/repositories/leaderboard_repository.dart';
@@ -36,6 +37,9 @@ Future<void> main() async {
   // Chosen with --dart-define=ENV=dev|prod (defaults to dev).
   final appConfig = AppConfig.current;
 
+  // Separate client for session-token requests (see TokenInterceptor).
+  final tokenClient = createDio(appConfig);
+
   runApp(
     MultiProvider(
       providers: [
@@ -45,8 +49,19 @@ Future<void> main() async {
         // The one shared Dio client. Only repositories/data sources read it,
         // never screens or view-models.
         Provider<Dio>(
-          create: (_) => createDio(appConfig),
-          dispose: (_, dio) => dio.close(),
+          create: (_) => createDio(
+            appConfig,
+            interceptors: [
+              TokenInterceptor(
+                tokenClient: tokenClient,
+                settings: settingsRepository,
+              ),
+            ],
+          ),
+          dispose: (_, dio) {
+            dio.close();
+            tokenClient.close();
+          },
         ),
 
         // Repositories are registered by their abstract type, so view-models
