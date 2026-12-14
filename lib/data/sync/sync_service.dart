@@ -64,6 +64,7 @@ class SyncService with WidgetsBindingObserver {
   bool _paused = false;
   bool _disposed = false;
   int _sessionRevision = 0;
+  int _connectionRevision = 0;
   bool _requested = false;
   Future<void>? _running;
 
@@ -87,6 +88,7 @@ class SyncService with WidgetsBindingObserver {
   }
 
   void _onConnectivityChanged() {
+    if (_connectivity.isOffline) _connectionRevision++;
     if (_connectivity.isOnline) unawaited(requestSync());
   }
 
@@ -108,7 +110,7 @@ class SyncService with WidgetsBindingObserver {
 
   Future<void> _drain(PendingScoreUploader uploader) async {
     final attempted = <String>{};
-    var revision = _sessionRevision;
+    var revision = (_sessionRevision, _connectionRevision);
     try {
       while (_requested && !_disposed) {
         _requested = false;
@@ -120,12 +122,13 @@ class SyncService with WidgetsBindingObserver {
         if (playerId == null || !_canUpload(playerId, _sessionRevision)) {
           continue;
         }
-        if (revision != _sessionRevision) {
+        final currentRevision = (_sessionRevision, _connectionRevision);
+        if (revision != currentRevision) {
           attempted.clear();
-          revision = _sessionRevision;
+          revision = currentRevision;
         }
         try {
-          await _syncPass(uploader, playerId, revision, attempted);
+          await _syncPass(uploader, playerId, revision.$1, attempted);
         } catch (error, stack) {
           developer.log(
             'Could not process the pending score queue',
@@ -146,18 +149,26 @@ class SyncService with WidgetsBindingObserver {
     int revision,
     Set<String> attempted,
   ) async {
+    final connectionRevision = _connectionRevision;
     final rows = await _database.withDatabase<List<Map<String, Object?>>>(
       (db) => _canUpload(playerId, revision)
-          ? db.query(
-              'pending_scores',
-              where: 'player_id = ?',
-              whereArgs: [playerId],
-              orderBy: 'created_at ASC, id ASC',
+          ? db.rawQuery(
+              '''
+              SELECT queue.* FROM pending_scores AS queue
+              JOIN matches AS match
+                ON match.id = queue.match_id AND match.player_id = queue.player_id
+              WHERE queue.player_id = ?
+              ORDER BY queue.created_at ASC, queue.id ASC
+              ''',
+              [playerId],
             )
           : const <Map<String, Object?>>[],
     );
     for (final row in rows) {
-      if (!_canUpload(playerId, revision)) return;
+      if (connectionRevision != _connectionRevision ||
+          !_canUpload(playerId, revision)) {
+        return;
+      }
       final score = PendingScore._fromRow(row);
       if (!attempted.add(score.id)) continue;
 

@@ -125,7 +125,7 @@ void main() {
       tables.map((row) => row['name']),
       unorderedEquals(columnsByTable.keys),
     );
-    expect(sqlite.select('PRAGMA user_version').single['user_version'], 1);
+    expect(sqlite.select('PRAGMA user_version').single['user_version'], 2);
     for (final entry in columnsByTable.entries) {
       final columns = sqlite.select('PRAGMA table_info(${entry.key})');
       expect(columns.map((row) => row['name']), entry.value, reason: entry.key);
@@ -194,6 +194,49 @@ void main() {
     expect(
       sqlite.select('SELECT id FROM pending_scores').single['id'],
       'first',
+    );
+  });
+
+  test('guards queue ownership on inserts and ownership changes', () {
+    sqlite.execute(_insertPlayer);
+    sqlite.execute(
+      "INSERT INTO players (id, nickname, updated_at) VALUES ('other', 'Other', 0)",
+    );
+    sqlite.execute(_insertMatch, ['player']);
+    final mismatch = throwsA(
+      isA<SqliteException>().having(
+        (error) => error.message,
+        'message',
+        contains('owner must match'),
+      ),
+    );
+
+    expect(
+      () => sqlite.execute(_insertScore.replaceFirst("'player'", "'other'"), [
+        'bad',
+        'match',
+      ]),
+      mismatch,
+    );
+    sqlite.execute(_insertScore, ['good', 'match']);
+    expect(
+      () => sqlite.execute("UPDATE pending_scores SET player_id = 'other'"),
+      mismatch,
+    );
+    expect(
+      () => sqlite.execute("UPDATE matches SET player_id = 'other'"),
+      mismatch,
+    );
+    expect(
+      () => sqlite.execute(
+        _insertMatch.replaceFirst('INSERT INTO', 'INSERT OR REPLACE INTO'),
+        ['other'],
+      ),
+      mismatch,
+    );
+    expect(
+      sqlite.select('SELECT player_id FROM pending_scores').single['player_id'],
+      'player',
     );
   });
 

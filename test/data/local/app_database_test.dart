@@ -79,7 +79,7 @@ void main() {
           if (sql == foreignKeysPragma && failConfiguration) {
             throw PlatformException(code: 'configuration_failed');
           }
-          if (sql == 'PRAGMA user_version = 1') version = 1;
+          if (sql == 'PRAGMA user_version = 2') version = 2;
           return null;
         case 'query':
           expect(call.arguments['sql'], 'PRAGMA user_version');
@@ -197,7 +197,7 @@ void main() {
         calls[calls.indexOf(openCall) + 1].arguments['sql'],
         foreignKeysPragma,
       );
-      expect(version, 1);
+      expect(version, 2);
     },
   );
 
@@ -227,7 +227,7 @@ void main() {
     final reopened = await openConnection();
     expect(reopened.isOpen, isTrue);
     expect(openCount, 2);
-    expect(version, 1);
+    expect(version, 2);
     expect(storedKey, validKey);
     expect(writes, 0);
   });

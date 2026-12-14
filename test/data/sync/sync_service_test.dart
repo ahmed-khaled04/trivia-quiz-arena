@@ -226,6 +226,73 @@ void main() {
     },
   );
 
+  test(
+    'retries a failure that finishes after connectivity has returned',
+    () async {
+      enqueue('reconnect-race');
+      final started = Completer<void>();
+      final firstResult = Completer<ScoreUploadResult>();
+      uploader.respond = (_) {
+        if (uploader.received.length > 1) return ScoreUploadResult.failed;
+        started.complete();
+        return firstResult.future;
+      };
+      final service = start();
+      final running = service.requestSync();
+      await started.future;
+
+      network.changes.add(_offline);
+      await _flushEvents();
+      network.changes.add(_wifi);
+      await _flushEvents();
+      expect(uploader.matchIds, ['reconnect-race']);
+
+      firstResult.complete(ScoreUploadResult.failed);
+      await running;
+
+      expect(uploader.matchIds, ['reconnect-race', 'reconnect-race']);
+      expect(queue(), {'reconnect-race': 2});
+    },
+  );
+
+  test('v1 migration keeps mismatched rows and excludes them from upload', () async {
+    // v2 only adds triggers, so removing them recreates the v1 schema.
+    for (final row in sqlite.select(
+      "SELECT name FROM sqlite_master WHERE type = 'trigger'",
+    )) {
+      sqlite.execute('DROP TRIGGER ${row['name']}');
+    }
+    sqlite.execute('PRAGMA user_version = 1');
+    enqueue('valid');
+    enqueue('wrong-owner', player: 'bob', createdAt: 2);
+    sqlite.execute(
+      "UPDATE pending_scores SET player_id = 'alice', attempts = 4 WHERE match_id = 'wrong-owner'",
+    );
+    await database.close();
+    await database.withDatabase((_) {});
+    expect(sqlite.select('PRAGMA user_version').single['user_version'], 2);
+    expect(queue(), {'valid': 0, 'wrong-owner': 4});
+    expect(
+      () => sqlite.execute(
+        "UPDATE pending_scores SET player_id = 'bob' WHERE match_id = 'valid'",
+      ),
+      throwsA(isA<SqliteException>()),
+    );
+
+    final service = start();
+    await service.requestSync();
+    session.switchTo('bob');
+    await service.requestSync();
+
+    expect(uploader.matchIds, ['valid']);
+    final preserved = sqlite
+        .select('SELECT player_id, match_id, attempts FROM pending_scores')
+        .single;
+    expect(preserved['player_id'], 'alice');
+    expect(preserved['match_id'], 'wrong-owner');
+    expect(preserved['attempts'], 4);
+  });
+
   test('offline startup leaves the queue untouched', () async {
     enqueue('waiting');
     network.snapshot = _offline;
