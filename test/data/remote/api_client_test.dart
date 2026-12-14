@@ -1,8 +1,38 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/config/app_config.dart';
 import 'package:quiz_arena/data/remote/api_client.dart';
+import 'package:quiz_arena/data/remote/api_exception.dart';
+import 'package:quiz_arena/data/remote/interceptors/error_mapping_interceptor.dart';
 import 'package:quiz_arena/data/remote/interceptors/logging_interceptor.dart';
+import 'package:quiz_arena/data/remote/interceptors/token_interceptor.dart';
+
+import '../../features/game_setup/setup_fakes.dart';
+
+/// Adapter answering every request with the same JSON [body].
+class _JsonAdapter implements HttpClientAdapter {
+  _JsonAdapter(this.body);
+
+  final String body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    body,
+    200,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
+}
 
 void main() {
   for (final entry in {'dev': AppConfig.dev, 'prod': AppConfig.prod}.entries) {
@@ -62,4 +92,33 @@ void main() {
       });
     });
   }
+
+  test(
+    'token and error mapping interceptors work together as in main',
+    () async {
+      final tokenClient = createDio(AppConfig.dev)
+        ..httpClientAdapter = _JsonAdapter('{"response_code":0,"token":"t"}');
+      final dio = createDio(
+        AppConfig.dev,
+        interceptors: [
+          TokenInterceptor(
+            tokenClient: tokenClient,
+            settings: FakeSettingsRepository(),
+          ),
+          ErrorMappingInterceptor(),
+        ],
+      )..httpClientAdapter = _JsonAdapter('{"response_code":1,"results":[]}');
+
+      await expectLater(
+        dio.get<dynamic>('/api.php', queryParameters: {'amount': 5}),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.error,
+            'error',
+            isA<NoResultsException>(),
+          ),
+        ),
+      );
+    },
+  );
 }

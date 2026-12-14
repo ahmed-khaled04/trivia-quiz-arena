@@ -6,7 +6,8 @@
 /// over it are exhaustive.
 ///
 /// Response codes 3 and 4 (token not found / token empty) are handled by the
-/// token interceptor and are not surfaced as exceptions.
+/// token interceptor; only if its recovery fails do they surface, as a
+/// [ServerException].
 sealed class ApiException implements Exception {
   /// Creates an exception with a user-friendly [message].
   const ApiException(this.message);

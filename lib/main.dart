@@ -13,6 +13,7 @@ import 'data/mock/mock_pack_repository.dart';
 import 'data/mock/mock_player_stats_repository.dart';
 import 'data/mock/mock_quiz_repository.dart';
 import 'data/remote/api_client.dart';
+import 'data/remote/interceptors/error_mapping_interceptor.dart';
 import 'data/remote/interceptors/token_interceptor.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/challenge_repository.dart';
@@ -51,11 +52,14 @@ Future<void> main() async {
         Provider<Dio>(
           create: (_) => createDio(
             appConfig,
+            // Order matters: retry (added later) goes between these two;
+            // it also sees the response_code errors mapped by the second.
             interceptors: [
               TokenInterceptor(
                 tokenClient: tokenClient,
                 settings: settingsRepository,
               ),
+              ErrorMappingInterceptor(),
             ],
           ),
           dispose: (_, dio) {
