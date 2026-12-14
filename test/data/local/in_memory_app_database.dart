@@ -50,6 +50,10 @@ import 'package:sqlite3/sqlite3.dart';
             execute(statement as Map<Object?, Object?>);
           }
           return null;
+        case 'update':
+        case 'delete':
+          execute(call.arguments as Map<Object?, Object?>);
+          return sqlite.updatedRows;
         case 'query':
           final rows = sqlite.select(
             call.arguments['sql'] as String,

@@ -30,6 +30,7 @@ import 'data/repositories/player_stats_repository.dart';
 import 'data/repositories/quiz_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'data/sync/connectivity_service.dart';
+import 'data/sync/sync_service.dart';
 import 'features/auth/view_models/auth_view_model.dart';
 import 'features/game/view_models/game_view_model.dart';
 import 'features/notifications/view_models/notifications_view_model.dart';
@@ -132,6 +133,28 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(
           create: (ctx) => AuthViewModel(ctx.read<AuthRepository>()),
+        ),
+        Provider<SyncService>(
+          lazy: false,
+          create: (context) {
+            final auth = context.read<AuthViewModel>();
+            return SyncService(
+              database: context.read<AppDatabase>(),
+              connectivity: context.read<ConnectivityService>(),
+              authChanges: auth,
+              authenticatedPlayerId: () {
+                final player = auth.currentPlayer;
+                if (player == null ||
+                    player.isGuest ||
+                    auth.pendingAction == AuthAction.signOut) {
+                  return null;
+                }
+                return player.id;
+              },
+              uploader: context.read<PendingScoreUploader?>(),
+            );
+          },
+          dispose: (_, service) => service.dispose(),
         ),
         // App-wide so the running game and its countdown survive rotation
         // and navigation (setup -> game -> results).

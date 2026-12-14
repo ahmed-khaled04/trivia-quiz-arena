@@ -14,7 +14,7 @@ class ConnectivityService extends ChangeNotifier with WidgetsBindingObserver {
         state == AppLifecycleState.detached;
     _binding.addObserver(this);
     _listen();
-    initialized = _refresh();
+    initialized = _latestCheck = _refresh();
   }
 
   final Connectivity _connectivity;
@@ -25,10 +25,14 @@ class ConnectivityService extends ChangeNotifier with WidgetsBindingObserver {
   bool _suspended = false;
   bool _disposed = false;
   int _revision = 0;
+  late Future<void> _latestCheck;
 
   /// Completes after the startup check. If suspended at startup, the first
   /// check runs on resume.
   late final Future<void> initialized;
+
+  /// The startup or resume check currently in progress or last completed.
+  Future<void> get latestCheck => _latestCheck;
 
   /// The last known availability, defaulting to offline before any result.
   bool get isOnline => _lastKnownOnline ?? false;
@@ -66,7 +70,7 @@ class ConnectivityService extends ChangeNotifier with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         _suspended = false;
         _listen();
-        unawaited(_refresh());
+        _latestCheck = _refresh();
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
         break;
