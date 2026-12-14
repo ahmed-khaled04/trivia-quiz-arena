@@ -22,6 +22,7 @@ class ConnectivityService extends ChangeNotifier with WidgetsBindingObserver {
   final _onlineEvents = StreamController<void>.broadcast();
   StreamSubscription<List<ConnectivityResult>>? _subscription;
   bool? _lastKnownOnline;
+  bool _initialCheckFailed = false;
   bool _suspended = false;
   bool _disposed = false;
   int _revision = 0;
@@ -36,6 +37,9 @@ class ConnectivityService extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The last known availability, defaulting to offline before any result.
   bool get isOnline => _lastKnownOnline ?? false;
+
+  /// True once a connectivity result confirms that no interface is available.
+  bool get isOffline => _lastKnownOnline == false;
 
   /// Emits on an offline-to-online transition while the app is active.
   /// A successful initial sample only establishes the state.
@@ -90,7 +94,7 @@ class ConnectivityService extends ChangeNotifier with WidgetsBindingObserver {
     // A newer observation or check takes precedence over this snapshot.
     if (_suspended || _disposed || revision != _revision) return;
     if (online == null) {
-      _lastKnownOnline ??= false;
+      _initialCheckFailed = _lastKnownOnline == null;
       return;
     }
     _update(online);
@@ -103,8 +107,11 @@ class ConnectivityService extends ChangeNotifier with WidgetsBindingObserver {
     final previous = _lastKnownOnline;
     if (previous == online) return;
     _lastKnownOnline = online;
-    if (previous == false && online) _onlineEvents.add(null);
-    if (previous != null || online) notifyListeners();
+    if (online && (previous == false || _initialCheckFailed)) {
+      _onlineEvents.add(null);
+    }
+    _initialCheckFailed = false;
+    notifyListeners();
   }
 
   @override
