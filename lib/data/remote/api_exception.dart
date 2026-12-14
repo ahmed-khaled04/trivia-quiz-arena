@@ -6,8 +6,9 @@
 /// over it are exhaustive.
 ///
 /// Response codes 3 and 4 (token not found / token empty) are handled by the
-/// token interceptor; only if its recovery fails do they surface, as a
-/// [ServerException].
+/// token interceptor first. A 4 that is still there after a reset means there
+/// are not enough questions ([NoResultsException]); a 3 that is still there
+/// means no new token could be fetched ([ServerException]).
 sealed class ApiException implements Exception {
   /// Creates an exception with a user-friendly [message].
   const ApiException(this.message);

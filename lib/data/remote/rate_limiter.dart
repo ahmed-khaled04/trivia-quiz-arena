@@ -60,6 +60,11 @@ class RateLimiter {
 /// must be the last `onRequest` step before sending, after the token
 /// interceptor has fetched its token, so the wait is not spent before extra
 /// requests that are still to come. [createDio] adds it in that position.
+///
+/// Session token requests (`api_token.php`) skip the limiter: the live API
+/// answers them at once even right after a question request, so making them
+/// wait would only delay the first game by 5 s. Question retries sent through
+/// the token client go to `api.php` and still wait their turn.
 class RateLimitInterceptor extends Interceptor {
   /// Creates the interceptor.
   RateLimitInterceptor(this._limiter);
@@ -71,6 +76,10 @@ class RateLimitInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (_isTokenRequest(options)) {
+      handler.next(options);
+      return;
+    }
     try {
       await _limiter.acquire(cancelToken: options.cancelToken);
     } catch (_) {
@@ -78,5 +87,11 @@ class RateLimitInterceptor extends Interceptor {
     }
     // Exactly once, and nothing is rethrown after the handler is completed.
     handler.next(options);
+  }
+
+  /// True for `api_token.php` (request or reset), which the API does not limit.
+  static bool _isTokenRequest(RequestOptions options) {
+    final path = options.uri.path;
+    return path == 'api_token.php' || path.endsWith('/api_token.php');
   }
 }

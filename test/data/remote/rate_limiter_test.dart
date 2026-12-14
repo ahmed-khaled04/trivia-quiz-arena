@@ -126,6 +126,33 @@ void main() {
       expect(handler.nextCalls, 1);
     });
 
+    test('token requests skip the limiter and take no turn', () async {
+      final interceptor = RateLimitInterceptor(limiter);
+      await interceptor.onRequest(
+        RequestOptions(path: '/api.php'),
+        _CountingHandler(),
+      );
+
+      final handler = _CountingHandler();
+      await interceptor.onRequest(
+        RequestOptions(
+          baseUrl: 'https://opentdb.com',
+          path: '/api_token.php',
+          queryParameters: {'command': 'request'},
+        ),
+        handler,
+      );
+      expect(handler.nextCalls, 1);
+      expect(fake.delays, isEmpty); // no wait for the token request
+
+      await interceptor.onRequest(
+        RequestOptions(path: '/api.php'),
+        _CountingHandler(),
+      );
+      // The next question waits the full interval: the token took no turn.
+      expect(fake.delays, [const Duration(seconds: 5)]);
+    });
+
     test('calls next after a normal acquire', () async {
       final interceptor = RateLimitInterceptor(limiter);
       final handler = _CountingHandler();

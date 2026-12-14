@@ -6,13 +6,17 @@ import '../api_exception.dart';
 
 /// Maps an Open Trivia DB `response_code` to an [ApiException].
 ///
-/// Returns null for 0 (success). Codes 3 and 4 (token not found / empty) map
-/// to [ServerException] because the token interceptor already tried to recover
-/// and any that reach here mean recovery failed. Unknown codes map to
-/// [ServerException].
+/// Returns null for 0 (success). The token interceptor has already tried to
+/// recover from codes 3 and 4, so any that reach here are leftovers:
+/// - 4 means the token was reset and still has no questions for the query.
+///   With a token the API answers 4, not 1, when the category and difficulty
+///   do not have enough questions, so it maps to [NoResultsException].
+/// - 3 means a new token could not be obtained: [ServerException].
+///
+/// Unknown codes map to [ServerException].
 ApiException? mapResponseCode(int code) => switch (code) {
   0 => null,
-  1 => const NoResultsException(),
+  1 || 4 => const NoResultsException(),
   2 => const InvalidRequestException(),
   5 => const RateLimitException(),
   _ => const ServerException(),

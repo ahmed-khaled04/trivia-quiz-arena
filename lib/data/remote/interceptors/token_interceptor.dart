@@ -44,10 +44,11 @@ import '../../repositories/settings_repository.dart';
 /// at most once per request (marked in `extra`); if the retry again returns 3
 /// or 4, that response is passed on.
 ///
-/// If recovery fails (token fetch or reset fails), the original 3/4 response
-/// passes on unchanged; error mapping later turns it into a friendly
-/// `ServerException`. If the retry request itself fails, the caller gets that
-/// [DioException].
+/// If recovery fails (token fetch or reset fails), or the retry again returns
+/// 3/4, that response passes on and error mapping turns it into a friendly
+/// exception: 4 becomes `NoResultsException` (with a token the API answers 4
+/// when the query has too few questions), 3 becomes `ServerException`. If the
+/// retry request itself fails, the caller gets that [DioException].
 ///
 /// Rate limit: a recovery adds up to two extra requests (token and retry), and
 /// the API allows about one request per 5 seconds. The request spacing added

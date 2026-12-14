@@ -146,7 +146,7 @@ void main() {
     },
   );
 
-  test('shared limiter spaces the token and question requests', () async {
+  test('token requests skip the shared limiter; questions share it', () async {
     var now = DateTime(2026);
     final delays = <Duration>[];
     final limiter = RateLimiter(
@@ -171,7 +171,18 @@ void main() {
 
     await dio.get<dynamic>('/api.php', queryParameters: {'amount': 5});
 
-    // The token request went first without waiting; the question waited 5 s.
+    // The token request took no turn, so the first question did not wait.
+    expect(delays, isEmpty);
+
+    // A token reset through the token client does not wait either...
+    await tokenClient.get<dynamic>(
+      '/api_token.php',
+      queryParameters: {'command': 'reset', 'token': 't'},
+    );
+    expect(delays, isEmpty);
+
+    // ...but the next question request waits its full 5 s turn.
+    await dio.get<dynamic>('/api.php', queryParameters: {'amount': 5});
     expect(delays, [const Duration(seconds: 5)]);
   });
 }
