@@ -1,9 +1,7 @@
-import 'package:flutter/services.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quiz_arena/data/local/app_database.dart';
-import 'package:quiz_arena/data/local/database_key.dart';
 import 'package:sqlite3/sqlite3.dart';
+
+import 'in_memory_app_database.dart';
 
 const _insertPlayer = """
   INSERT INTO players (id, nickname, updated_at)
@@ -35,47 +33,12 @@ const _insertCachedQuestion = """
 """;
 
 void main() {
-  final binding = TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.davidmartos96.sqflite_sqlcipher');
   late Database sqlite;
 
   setUp(() async {
-    // Run the real AppDatabase callbacks through SQLite on the test host.
-    sqlite = sqlite3.openInMemory()..execute('PRAGMA foreign_keys = OFF');
-    FlutterSecureStorage.setMockInitialValues({
-      'quiz_arena.database_key': 'a' * 64,
-    });
-    final database = AppDatabase(DatabaseKey());
-    final messenger = binding.defaultBinaryMessenger;
-    addTearDown(() async {
-      try {
-        await database.close();
-      } finally {
-        messenger.setMockMethodCallHandler(channel, null);
-        sqlite.close();
-      }
-    });
-
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      switch (call.method) {
-        case 'getDatabasesPath':
-          return '/test/databases';
-        case 'openDatabase':
-          return {'id': 1};
-        case 'execute':
-          sqlite.execute(call.arguments['sql'] as String);
-          return null;
-        case 'query':
-          final rows = sqlite.select(call.arguments['sql'] as String);
-          return rows.map((row) => Map<String, Object?>.of(row)).toList();
-        case 'closeDatabase':
-          return null;
-        default:
-          throw StateError('Unexpected platform method: ${call.method}');
-      }
-    });
-
-    await database.withDatabase((_) {});
+    final fixture = setUpInMemoryDatabase();
+    sqlite = fixture.sqlite;
+    await fixture.database.withDatabase((_) {});
   });
 
   test('creates exactly eight tables with the agreed columns and keys', () {
