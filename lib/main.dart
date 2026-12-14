@@ -9,6 +9,7 @@ import 'data/local/app_database.dart';
 import 'data/local/category_dao.dart';
 import 'data/local/database_key.dart';
 import 'data/local/database_lifecycle.dart';
+import 'data/local/question_cache_dao.dart';
 import 'data/mock/mock_auth_repository.dart';
 import 'data/mock/mock_challenge_repository.dart';
 import 'data/mock/mock_data.dart';
@@ -94,6 +95,9 @@ Future<void> main() async {
         ),
         Provider<CategoryDao>(
           create: (context) => CategoryDao(context.read<AppDatabase>()),
+        ),
+        Provider<QuestionCacheDao>(
+          create: (context) => QuestionCacheDao(context.read<AppDatabase>()),
         ),
 
         // Repositories are registered by their abstract type, so view-models
