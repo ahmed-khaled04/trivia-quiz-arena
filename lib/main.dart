@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'core/config/app_config.dart';
 import 'data/local/app_database.dart';
+import 'data/local/category_dao.dart';
 import 'data/local/database_key.dart';
 import 'data/local/database_lifecycle.dart';
 import 'data/mock/mock_auth_repository.dart';
@@ -90,6 +91,9 @@ Future<void> main() async {
           lazy: false,
           create: (context) => DatabaseLifecycle(context.read<AppDatabase>()),
           dispose: (_, lifecycle) => lifecycle.dispose(),
+        ),
+        Provider<CategoryDao>(
+          create: (context) => CategoryDao(context.read<AppDatabase>()),
         ),
 
         // Repositories are registered by their abstract type, so view-models
