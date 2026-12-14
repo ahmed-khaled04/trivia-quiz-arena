@@ -28,6 +28,7 @@ class AppDatabase {
         password: password,
         singleInstance: false,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: _createSchema,
       );
       _database = opened;
       return opened;
@@ -38,6 +39,126 @@ class AppDatabase {
     await _database?.close();
     _database = null;
   });
+
+  static Future<void> _createSchema(sqlcipher.Database db, int version) async {
+    // Timestamps are stored as milliseconds since the Unix epoch.
+    const statements = [
+      '''
+      CREATE TABLE players (
+        id TEXT NOT NULL PRIMARY KEY,
+        nickname TEXT NOT NULL,
+        email TEXT,
+        avatar_id TEXT,
+        is_guest INTEGER NOT NULL DEFAULT 0 CHECK (is_guest IN (0, 1)),
+        total_score INTEGER NOT NULL DEFAULT 0 CHECK (total_score >= 0),
+        games_played INTEGER NOT NULL DEFAULT 0 CHECK (games_played >= 0),
+        correct_answers INTEGER NOT NULL DEFAULT 0 CHECK (correct_answers >= 0),
+        total_answers INTEGER NOT NULL DEFAULT 0 CHECK (total_answers >= 0),
+        current_streak_days INTEGER NOT NULL DEFAULT 0 CHECK (current_streak_days >= 0),
+        best_streak_days INTEGER NOT NULL DEFAULT 0 CHECK (best_streak_days >= 0),
+        updated_at INTEGER NOT NULL
+      )
+      ''',
+      '''
+      CREATE TABLE categories (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        fetched_at INTEGER NOT NULL
+      )
+      ''',
+      '''
+      CREATE TABLE cached_questions (
+        id TEXT NOT NULL PRIMARY KEY,
+        category_id INTEGER NOT NULL REFERENCES categories(id),
+        difficulty TEXT NOT NULL,
+        text TEXT NOT NULL,
+        correct_answer TEXT NOT NULL,
+        incorrect_answers TEXT NOT NULL,
+        used INTEGER NOT NULL DEFAULT 0 CHECK (used IN (0, 1)),
+        fetched_at INTEGER NOT NULL
+      )
+      ''',
+      '''
+      CREATE INDEX idx_cached_questions_category_difficulty_used
+      ON cached_questions (category_id, difficulty, used)
+      ''',
+      '''
+      CREATE TABLE question_packs (
+        id TEXT NOT NULL PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        author_name TEXT NOT NULL,
+        is_shared INTEGER NOT NULL DEFAULT 0 CHECK (is_shared IN (0, 1)),
+        updated_at INTEGER NOT NULL
+      )
+      ''',
+      '''
+      CREATE INDEX idx_question_packs_owner ON question_packs (owner_id)
+      ''',
+      '''
+      CREATE TABLE pack_questions (
+        id TEXT NOT NULL PRIMARY KEY,
+        pack_id TEXT NOT NULL REFERENCES question_packs(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position >= 0),
+        text TEXT NOT NULL,
+        options TEXT NOT NULL,
+        correct_index INTEGER NOT NULL CHECK (correct_index BETWEEN 0 AND 3)
+      )
+      ''',
+      '''
+      CREATE INDEX idx_pack_questions_pack_position
+      ON pack_questions (pack_id, position)
+      ''',
+      '''
+      CREATE TABLE matches (
+        id TEXT NOT NULL PRIMARY KEY,
+        player_id TEXT NOT NULL REFERENCES players(id),
+        mode TEXT NOT NULL,
+        category TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        played_at INTEGER NOT NULL,
+        total_score INTEGER NOT NULL CHECK (total_score >= 0),
+        player_scores TEXT NOT NULL DEFAULT '[]'
+      )
+      ''',
+      '''
+      CREATE INDEX idx_matches_player_played_at ON matches (player_id, played_at)
+      ''',
+      '''
+      CREATE TABLE match_answers (
+        id INTEGER PRIMARY KEY,
+        match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position >= 0),
+        question TEXT NOT NULL,
+        chosen_answer TEXT,
+        is_correct INTEGER NOT NULL CHECK (is_correct IN (0, 1)),
+        time_taken_ms INTEGER NOT NULL CHECK (time_taken_ms >= 0),
+        points INTEGER NOT NULL CHECK (points >= 0),
+        skipped INTEGER NOT NULL DEFAULT 0 CHECK (skipped IN (0, 1))
+      )
+      ''',
+      '''
+      CREATE INDEX idx_match_answers_match ON match_answers (match_id)
+      ''',
+      '''
+      CREATE TABLE pending_scores (
+        id TEXT NOT NULL PRIMARY KEY,
+        match_id TEXT NOT NULL UNIQUE REFERENCES matches(id),
+        player_id TEXT NOT NULL,
+        score INTEGER NOT NULL CHECK (score >= 0),
+        week_id TEXT NOT NULL,
+        challenge_id TEXT,
+        created_at INTEGER NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0)
+      )
+      ''',
+    ];
+
+    for (final statement in statements) {
+      await db.execute(statement);
+    }
+  }
 
   // Queue open and close together so a close waits for any pending open.
   Future<T> _serialize<T>(Future<T> Function() operation) {
