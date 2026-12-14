@@ -32,6 +32,11 @@ void main() {
       expect(AppConfig.prod.apiBaseUrl, 'https://opentdb.com');
     });
 
+    test('requests are spaced 5 seconds apart in both environments', () {
+      expect(AppConfig.dev.minRequestInterval, const Duration(seconds: 5));
+      expect(AppConfig.prod.minRequestInterval, const Duration(seconds: 5));
+    });
+
     test('isDev and isProd', () {
       expect(AppConfig.dev.isDev, isTrue);
       expect(AppConfig.dev.isProd, isFalse);

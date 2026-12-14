@@ -21,6 +21,7 @@ class AppConfig {
     required this.sendTimeout,
     required this.defaultHeaders,
     required this.enableLogging,
+    required this.minRequestInterval,
   });
 
   /// Development: short timeouts and verbose network logging.
@@ -32,6 +33,7 @@ class AppConfig {
     sendTimeout: Duration(seconds: 10),
     defaultHeaders: {'Accept': 'application/json'},
     enableLogging: true,
+    minRequestInterval: Duration(seconds: 5),
   );
 
   /// Production: more forgiving timeouts and no network logging.
@@ -43,6 +45,7 @@ class AppConfig {
     sendTimeout: Duration(seconds: 15),
     defaultHeaders: {'Accept': 'application/json'},
     enableLogging: false,
+    minRequestInterval: Duration(seconds: 5),
   );
 
   /// Resolves a config from an environment [name] (case-insensitive, trimmed).
@@ -70,6 +73,10 @@ class AppConfig {
 
   /// Whether network requests and responses should be logged.
   final bool enableLogging;
+
+  /// Minimum time between two requests to the API. Open Trivia DB allows one
+  /// request per 5 seconds per IP address.
+  final Duration minRequestInterval;
 
   bool get isDev => environment == AppEnvironment.dev;
   bool get isProd => environment == AppEnvironment.prod;

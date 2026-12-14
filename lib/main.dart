@@ -14,7 +14,9 @@ import 'data/mock/mock_player_stats_repository.dart';
 import 'data/mock/mock_quiz_repository.dart';
 import 'data/remote/api_client.dart';
 import 'data/remote/interceptors/error_mapping_interceptor.dart';
+import 'data/remote/interceptors/retry_interceptor.dart';
 import 'data/remote/interceptors/token_interceptor.dart';
+import 'data/remote/rate_limiter.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/challenge_repository.dart';
 import 'data/repositories/leaderboard_repository.dart';
@@ -38,8 +40,11 @@ Future<void> main() async {
   // Chosen with --dart-define=ENV=dev|prod (defaults to dev).
   final appConfig = AppConfig.current;
 
+  // One limiter for both clients: the API counts every request per IP.
+  final rateLimiter = RateLimiter(minInterval: appConfig.minRequestInterval);
+
   // Separate client for session-token requests (see TokenInterceptor).
-  final tokenClient = createDio(appConfig);
+  final tokenClient = createDio(appConfig, rateLimiter: rateLimiter);
 
   runApp(
     MultiProvider(
@@ -50,18 +55,27 @@ Future<void> main() async {
         // The one shared Dio client. Only repositories/data sources read it,
         // never screens or view-models.
         Provider<Dio>(
-          create: (_) => createDio(
-            appConfig,
-            // Order matters: retry (added later) goes between these two;
-            // it also sees the response_code errors mapped by the second.
-            interceptors: [
-              TokenInterceptor(
-                tokenClient: tokenClient,
-                settings: settingsRepository,
-              ),
-              ErrorMappingInterceptor(),
-            ],
-          ),
+          create: (_) {
+            // Late: the retry interceptor needs the client it is part of.
+            late final Dio dio;
+            dio = createDio(
+              appConfig,
+              rateLimiter: rateLimiter,
+              // Order matters: token first, then retry, then error mapping.
+              // Retry sits before error mapping so it sees raw transport and
+              // HTTP errors, and also the response_code errors that mapping
+              // rejects (Dio runs every onError in list order).
+              interceptors: [
+                TokenInterceptor(
+                  tokenClient: tokenClient,
+                  settings: settingsRepository,
+                ),
+                RetryInterceptor(client: () => dio),
+                ErrorMappingInterceptor(),
+              ],
+            );
+            return dio;
+          },
           dispose: (_, dio) {
             dio.close();
             tokenClient.close();
