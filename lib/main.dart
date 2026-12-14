@@ -7,6 +7,7 @@ import 'app.dart';
 import 'core/config/app_config.dart';
 import 'data/local/app_database.dart';
 import 'data/local/database_key.dart';
+import 'data/local/database_lifecycle.dart';
 import 'data/mock/mock_auth_repository.dart';
 import 'data/mock/mock_challenge_repository.dart';
 import 'data/mock/mock_data.dart';
@@ -85,6 +86,11 @@ Future<void> main() async {
         ),
 
         Provider<AppDatabase>(create: (_) => AppDatabase(DatabaseKey())),
+        Provider<DatabaseLifecycle>(
+          lazy: false,
+          create: (context) => DatabaseLifecycle(context.read<AppDatabase>()),
+          dispose: (_, lifecycle) => lifecycle.dispose(),
+        ),
 
         // Repositories are registered by their abstract type, so view-models
         // only depend on the interface. MS1 uses mocks; MS2 swaps in the real

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite_sqlcipher/sqflite.dart' as sqlcipher;
 
@@ -12,35 +14,69 @@ class AppDatabase {
   final DatabaseKey _key;
   sqlcipher.Database? _database;
   Future<void> _pendingOperation = Future<void>.value();
+  Object? _accessToken = Object();
 
-  /// Opens the database with its stored SQLCipher key and shares the
-  /// connection until [close].
-  Future<sqlcipher.Database> open() {
+  /// Runs an operation on the shared connection, opening it on demand.
+  ///
+  /// Await all database work inside [operation]. The connection is valid for
+  /// that callback only. Use its transaction API for multi-statement work.
+  Future<T> withDatabase<T>(
+    FutureOr<T> Function(sqlcipher.Database) operation,
+  ) {
+    final token = _accessToken;
+    if (token == null) {
+      return Future.error(StateError('Database access is suspended.'));
+    }
     return _serialize(() async {
-      final database = _database;
-      if (database != null && database.isOpen) return database;
-
-      final path = p.join(await sqlcipher.getDatabasesPath(), _name);
-      final password = await _key.getOrCreate(
-        databaseExists: () => sqlcipher.databaseExists(path),
-      );
-      final opened = await sqlcipher.openDatabase(
-        path,
-        version: _version,
-        password: password,
-        singleInstance: false,
-        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-        onCreate: _createSchema,
-      );
-      _database = opened;
-      return opened;
+      _checkAccess(token);
+      final database = await _open(token);
+      _checkAccess(token);
+      return operation(database);
     });
+  }
+
+  /// Stops admitting work immediately and waits for active work before closing.
+  Future<void> suspend() {
+    _accessToken = null;
+    return close();
+  }
+
+  /// Allows access again. The next operation waits for any pending close.
+  void resume() {
+    _accessToken ??= Object();
   }
 
   Future<void> close() => _serialize(() async {
     await _database?.close();
     _database = null;
   });
+
+  void _checkAccess(Object token) {
+    if (!identical(token, _accessToken)) {
+      throw StateError('Database access was interrupted by suspension.');
+    }
+  }
+
+  Future<sqlcipher.Database> _open(Object token) async {
+    final database = _database;
+    if (database != null && database.isOpen) return database;
+
+    final path = p.join(await sqlcipher.getDatabasesPath(), _name);
+    final password = await _key.getOrCreate(
+      databaseExists: () => sqlcipher.databaseExists(path),
+    );
+    _checkAccess(token);
+    final opened = await sqlcipher.openDatabase(
+      path,
+      version: _version,
+      password: password,
+      singleInstance: false,
+      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onCreate: _createSchema,
+    );
+    _database = opened;
+    return opened;
+  }
 
   static Future<void> _createSchema(sqlcipher.Database db, int version) async {
     // Timestamps are stored as milliseconds since the Unix epoch.
@@ -162,7 +198,7 @@ class AppDatabase {
     }
   }
 
-  // Queue open and close together so a close waits for any pending open.
+  // Keep connection changes and database callbacks in the same queue.
   Future<T> _serialize<T>(Future<T> Function() operation) {
     final result = _pendingOperation.then((_) => operation());
     // The caller receives the error; later operations can still retry.

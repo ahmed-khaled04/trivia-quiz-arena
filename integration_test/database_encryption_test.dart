@@ -1,16 +1,20 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:quiz_arena/data/local/app_database.dart';
 import 'package:quiz_arena/data/local/database_key.dart';
+import 'package:quiz_arena/data/local/database_lifecycle.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart' as sqlcipher;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  const verifyLifecycle = bool.fromEnvironment('VERIFY_DATABASE_BACKGROUNDING');
 
   testWidgets('stores data in a database only the saved key can open', (
     _,
@@ -24,9 +28,11 @@ void main() {
       ),
     );
     var database = AppDatabase(DatabaseKey(storage));
+    DatabaseLifecycle? lifecycle;
 
     addTearDown(() async {
       try {
+        lifecycle?.dispose();
         await database.close();
         await storage.deleteAll();
       } finally {
@@ -36,23 +42,47 @@ void main() {
     });
     await sqlcipher.databaseFactory.setDatabasesPath(directory.path);
 
-    final connection = await database.open();
-    await connection.insert('categories', {
-      'id': 9,
-      'name': 'Encrypted trivia',
-      'fetched_at': 1000,
+    final previous = await database.withDatabase((connection) async {
+      await connection.insert('categories', {
+        'id': 9,
+        'name': 'Encrypted trivia',
+        'fetched_at': 1000,
+      });
+      return connection;
     });
-    final path = connection.path;
-    await database.close();
+    final path = previous.path;
 
-    database = AppDatabase(DatabaseKey(storage));
-    final reopened = await database.open();
-    final rows = await reopened.query(
-      'categories',
-      where: 'id = ?',
-      whereArgs: [9],
-    );
-    expect(rows.single['name'], 'Encrypted trivia');
+    if (verifyLifecycle) {
+      lifecycle = DatabaseLifecycle(database);
+      // The host sends Android Home and launches the same activity on these
+      // markers, so the observer receives real lifecycle notifications.
+      debugPrint('QUIZ_DATABASE_READY_FOR_HOME');
+      await _waitUntil(
+        () =>
+            binding.lifecycleState == AppLifecycleState.paused &&
+            !previous.isOpen,
+        'the Android activity to pause and close the database',
+      );
+      await expectLater(database.withDatabase((_) {}), throwsStateError);
+      debugPrint('QUIZ_DATABASE_CLOSED_IN_BACKGROUND');
+      await _waitUntil(
+        () => binding.lifecycleState == AppLifecycleState.resumed,
+        'the Android activity to resume',
+      );
+    } else {
+      await database.close();
+      database = AppDatabase(DatabaseKey(storage));
+    }
+
+    await database.withDatabase((reopened) async {
+      expect(reopened, isNot(same(previous)));
+      final rows = await reopened.query(
+        'categories',
+        where: 'id = ?',
+        whereArgs: [9],
+      );
+      expect(rows.single['name'], 'Encrypted trivia');
+    });
     await database.close();
 
     await expectLater(() async {
@@ -81,4 +111,14 @@ void main() {
       }
     }, throwsA(isA<sqlite.SqliteException>()));
   }, skip: !Platform.isAndroid);
+}
+
+Future<void> _waitUntil(bool Function() condition, String description) async {
+  final timer = Stopwatch()..start();
+  while (!condition()) {
+    if (timer.elapsed >= const Duration(seconds: 20)) {
+      throw TimeoutException('Timed out waiting for $description.');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
 }
