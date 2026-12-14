@@ -114,7 +114,7 @@ class _FakeChallengeRepository implements ChallengeRepository {
     required String toNickname,
     required String category,
     required Difficulty difficulty,
-    required int questionCount,
+    required List<Question> questions,
     required int senderScore,
   }) => throw UnimplementedError();
 }
