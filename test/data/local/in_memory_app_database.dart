@@ -51,7 +51,10 @@ import 'package:sqlite3/sqlite3.dart';
           }
           return null;
         case 'query':
-          final rows = sqlite.select(call.arguments['sql'] as String);
+          final rows = sqlite.select(
+            call.arguments['sql'] as String,
+            call.arguments['arguments'] as List<Object?>? ?? const [],
+          );
           return rows.map((row) => Map<String, Object?>.of(row)).toList();
         case 'closeDatabase':
           return null;
