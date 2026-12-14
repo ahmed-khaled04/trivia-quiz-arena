@@ -1,29 +1,31 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite_sqlcipher/sqflite.dart' as sqlcipher;
 
+import 'database_key.dart';
+
 class AppDatabase {
+  AppDatabase(this._key);
+
   static const _name = 'quiz_arena.db';
   static const _version = 1;
 
+  final DatabaseKey _key;
   sqlcipher.Database? _database;
   Future<void> _pendingOperation = Future<void>.value();
 
-  /// Opens the database with the caller's SQLCipher password.
-  ///
-  /// The connection is shared until [close]. Use the same password for each
-  /// call while the database is open.
-  Future<sqlcipher.Database> open({required String password}) {
-    if (password.isEmpty) {
-      return Future.error(ArgumentError('A database password is required.'));
-    }
-
+  /// Opens the database with its stored SQLCipher key and shares the
+  /// connection until [close].
+  Future<sqlcipher.Database> open() {
     return _serialize(() async {
       final database = _database;
       if (database != null && database.isOpen) return database;
 
-      final directory = await sqlcipher.getDatabasesPath();
+      final path = p.join(await sqlcipher.getDatabasesPath(), _name);
+      final password = await _key.getOrCreate(
+        databaseExists: () => sqlcipher.databaseExists(path),
+      );
       final opened = await sqlcipher.openDatabase(
-        p.join(directory, _name),
+        path,
         version: _version,
         password: password,
         singleInstance: false,
