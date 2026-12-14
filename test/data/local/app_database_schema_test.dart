@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/data/local/app_database.dart';
+import 'package:quiz_arena/data/local/database_key.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 const _insertPlayer = """
@@ -40,7 +42,10 @@ void main() {
   setUp(() async {
     // Run the real AppDatabase callbacks through SQLite on the test host.
     sqlite = sqlite3.openInMemory()..execute('PRAGMA foreign_keys = OFF');
-    final database = AppDatabase();
+    FlutterSecureStorage.setMockInitialValues({
+      'quiz_arena.database_key': 'a' * 64,
+    });
+    final database = AppDatabase(DatabaseKey());
     final messenger = binding.defaultBinaryMessenger;
     addTearDown(() async {
       try {
@@ -70,7 +75,7 @@ void main() {
       }
     });
 
-    await database.open(password: 'test-password');
+    await database.open();
   });
 
   test('creates exactly eight tables with the agreed columns and keys', () {
