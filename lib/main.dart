@@ -29,6 +29,7 @@ import 'data/repositories/pack_repository.dart';
 import 'data/repositories/player_stats_repository.dart';
 import 'data/repositories/quiz_repository.dart';
 import 'data/repositories/settings_repository.dart';
+import 'data/sync/connectivity_service.dart';
 import 'features/auth/view_models/auth_view_model.dart';
 import 'features/game/view_models/game_view_model.dart';
 import 'features/notifications/view_models/notifications_view_model.dart';
@@ -92,6 +93,10 @@ Future<void> main() async {
           lazy: false,
           create: (context) => DatabaseLifecycle(context.read<AppDatabase>()),
           dispose: (_, lifecycle) => lifecycle.dispose(),
+        ),
+        ChangeNotifierProvider<ConnectivityService>(
+          lazy: false,
+          create: (_) => ConnectivityService(),
         ),
         Provider<CategoryDao>(
           create: (context) => CategoryDao(context.read<AppDatabase>()),
