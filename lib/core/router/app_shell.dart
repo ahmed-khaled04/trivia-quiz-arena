@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../data/sync/connectivity_service.dart';
+import '../../data/sync/sync_service.dart';
+import '../theme/theme_context.dart';
 import '../utils/responsive.dart';
 
 /// Main app shell around the Home / Leaderboard / Packs / Profile tabs.
@@ -38,6 +42,24 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selectedIndex = navigationShell.currentIndex;
+    final isOffline = context.select<ConnectivityService?, bool>(
+      (service) => service?.isOffline ?? false,
+    );
+    final content = Builder(
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isOffline) const _OfflineBanner(),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: isOffline,
+              child: navigationShell,
+            ),
+          ),
+        ],
+      ),
+    );
 
     if (context.isWideLayout) {
       return Scaffold(
@@ -73,14 +95,14 @@ class AppShell extends StatelessWidget {
               ),
             ),
             const VerticalDivider(),
-            Expanded(child: navigationShell),
+            Expanded(child: content),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: navigationShell,
+      body: content,
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: _onSelect,
@@ -92,6 +114,66 @@ class AppShell extends StatelessWidget {
               label: d.label,
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final uploader = context.watch<PendingScoreUploader?>();
+    final message = uploader == null
+        ? 'You’re offline. Queued scores will wait until sync is available.'
+        : 'You’re offline. Scores will be queued to sync when you reconnect.';
+    final colors = context.colors;
+    final spacing = context.spacing;
+
+    return SafeArea(
+      bottom: false,
+      minimum: EdgeInsets.fromLTRB(
+        spacing.md,
+        spacing.xs,
+        spacing.md,
+        spacing.sm,
+      ),
+      child: Semantics(
+        container: true,
+        label: message,
+        liveRegion: true,
+        excludeSemantics: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: BorderRadius.circular(spacing.radiusSm),
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: spacing.smMd,
+              vertical: spacing.sm,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.cloud_off_outlined,
+                  size: 20,
+                  color: colors.onPrimaryContainer,
+                ),
+                SizedBox(width: spacing.sm),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
