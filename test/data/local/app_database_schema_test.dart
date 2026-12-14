@@ -75,7 +75,7 @@ void main() {
       }
     });
 
-    await database.open();
+    await database.withDatabase((_) {});
   });
 
   test('creates exactly eight tables with the agreed columns and keys', () {
