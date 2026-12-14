@@ -9,7 +9,7 @@ class AppDatabase {
   AppDatabase(this._key);
 
   static const _name = 'quiz_arena.db';
-  static const _version = 1;
+  static const _version = 2;
 
   final DatabaseKey _key;
   sqlcipher.Database? _database;
@@ -73,6 +73,7 @@ class AppDatabase {
       singleInstance: false,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
     );
     _database = opened;
     return opened;
@@ -195,6 +196,53 @@ class AppDatabase {
 
     for (final statement in statements) {
       await db.execute(statement);
+    }
+    await _installPendingScoreOwnership(db);
+  }
+
+  // v1 rows remain intact, including any mismatches. Only valid rows are
+  // eligible for sync, while triggers guard future ownership changes.
+  static Future<void> _upgradeSchema(
+    sqlcipher.Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) await _installPendingScoreOwnership(db);
+  }
+
+  static Future<void> _installPendingScoreOwnership(
+    sqlcipher.Database db,
+  ) async {
+    for (final (suffix, event) in [
+      ('insert', 'INSERT'),
+      ('update', 'UPDATE OF match_id, player_id'),
+    ]) {
+      await db.execute('''
+        CREATE TRIGGER pending_score_owner_$suffix
+        BEFORE $event ON pending_scores
+        WHEN EXISTS (
+          SELECT 1 FROM matches WHERE id = NEW.match_id AND player_id <> NEW.player_id
+        )
+        BEGIN
+          SELECT RAISE(ABORT, 'Pending score owner must match the match owner');
+        END
+        ''');
+    }
+
+    for (final (suffix, event) in [
+      ('insert', 'INSERT'),
+      ('update', 'UPDATE OF id, player_id'),
+    ]) {
+      await db.execute('''
+        CREATE TRIGGER pending_score_match_owner_$suffix
+        BEFORE $event ON matches
+        WHEN EXISTS (
+          SELECT 1 FROM pending_scores WHERE match_id = NEW.id AND player_id <> NEW.player_id
+        )
+        BEGIN
+          SELECT RAISE(ABORT, 'Match owner must match the pending score owner');
+        END
+        ''');
     }
   }
 
