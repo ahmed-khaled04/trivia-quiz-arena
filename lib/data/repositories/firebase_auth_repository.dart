@@ -1,16 +1,19 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/player.dart';
+import '../remote/player_profile_store.dart';
 import 'auth_repository.dart';
 
-/// [AuthRepository] backed by Firebase Authentication.
+/// [AuthRepository] backed by Firebase Authentication, with the player's
+/// profile (nickname, avatar and stats) in Firestore.
 ///
 /// Players sign in with an email account or anonymously as a guest; both get
 /// a Firebase uid, and a guest keeps theirs when upgrading to an account.
 class FirebaseAuthRepository implements AuthRepository {
-  FirebaseAuthRepository(this._auth);
+  FirebaseAuthRepository(this._auth, this._profiles);
 
   final FirebaseAuth _auth;
+  final PlayerProfileStore _profiles;
 
   Player? _player;
 
@@ -23,7 +26,7 @@ class FirebaseAuthRepository implements AuthRepository {
       email: email.trim(),
       password: password,
     );
-    return _player = _playerFrom(credential.user!);
+    return _player = await _loadProfile(credential.user!);
   });
 
   @override
@@ -36,21 +39,27 @@ class FirebaseAuthRepository implements AuthRepository {
         final user = credential.user!;
         try {
           await user.updateDisplayName(nickname.trim());
-        } on FirebaseAuthException {
-          // Do not leave an account without a nickname behind: the player
-          // could not register again with the same email.
-          await user.delete();
+          // [user] still holds the old display name, so set it here.
+          return _player = await _profiles.loadOrCreate(
+            _playerFrom(user).copyWith(nickname: nickname.trim()),
+          );
+        } on FirebaseException {
+          // Do not leave a half-made account behind: the player could not
+          // register again with the same email.
+          try {
+            await user.delete();
+          } on FirebaseAuthException {
+            // Signing in later creates the missing profile instead.
+          }
           rethrow;
         }
-        // [user] still holds the old display name, so set it here.
-        return _player = _playerFrom(user).copyWith(nickname: nickname.trim());
       });
 
   @override
   Future<Player> signInAsGuest() => _guard(() async {
     // Returns the same guest if one is already signed in on this device.
     final credential = await _auth.signInAnonymously();
-    return _player = _playerFrom(credential.user!);
+    return _player = await _loadProfile(credential.user!);
   });
 
   @override
@@ -64,12 +73,12 @@ class FirebaseAuthRepository implements AuthRepository {
       _guard(() async {
         final player = _player;
         if (player == null) throw Exception('Please sign in again.');
-        await _auth.currentUser?.updateDisplayName(nickname.trim());
-        // The avatar is kept in memory until profiles are stored in Firestore.
-        return _player = player.copyWith(
+        final updated = player.copyWith(
           nickname: nickname.trim(),
           avatarId: avatarId,
         );
+        await _profiles.updateDetails(updated);
+        return _player = updated;
       });
 
   @override
@@ -97,11 +106,18 @@ class FirebaseAuthRepository implements AuthRepository {
         await user.linkWithCredential(
           EmailAuthProvider.credential(email: email.trim(), password: password),
         );
-        return _player = player.copyWith(
+        final upgraded = player.copyWith(
           nickname: nickname.trim(),
           email: email.trim(),
           isGuest: false,
         );
+        try {
+          await _profiles.updateDetails(upgraded);
+        } on FirebaseException {
+          // The account exists by now, so this is not a failed upgrade. The
+          // next sign-in repairs the profile (see [_loadProfile]).
+        }
+        return _player = upgraded;
       });
 
   @override
@@ -129,6 +145,20 @@ class FirebaseAuthRepository implements AuthRepository {
     await user.updatePassword(newPassword);
   });
 
+  Future<Player> _loadProfile(User user) async {
+    final player = _playerFrom(user);
+    final profile = await _profiles.loadOrCreate(player);
+    if (!profile.isGuest || player.isGuest) return profile;
+
+    // The guest was upgraded but their profile was not updated.
+    final repaired = profile.copyWith(
+      nickname: player.nickname,
+      isGuest: false,
+    );
+    await _profiles.updateDetails(repaired);
+    return repaired;
+  }
+
   static Player _playerFrom(User user) {
     final name = user.displayName?.trim() ?? '';
     return Player(
@@ -148,7 +178,7 @@ class FirebaseAuthRepository implements AuthRepository {
   static Future<T> _guard<T>(Future<T> Function() task) async {
     try {
       return await task();
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseException catch (e) {
       throw Exception(_messageFor(e.code));
     }
   }
@@ -164,7 +194,7 @@ class FirebaseAuthRepository implements AuthRepository {
     'weak-password' => 'Please choose a stronger password.',
     'user-disabled' => 'This account has been disabled.',
     'too-many-requests' => 'Too many attempts. Please try again later.',
-    'network-request-failed' =>
+    'network-request-failed' || 'unavailable' || 'deadline-exceeded' =>
       'No internet connection. Please check it and try again.',
     'operation-not-allowed' => 'This sign-in method is not enabled.',
     _ => 'Something went wrong. Please try again.',
