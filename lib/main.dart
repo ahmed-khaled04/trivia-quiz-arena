@@ -9,13 +9,13 @@ import 'data/local/app_database.dart';
 import 'data/local/category_dao.dart';
 import 'data/local/database_key.dart';
 import 'data/local/database_lifecycle.dart';
+import 'data/local/match_dao.dart';
 import 'data/local/pack_dao.dart';
 import 'data/local/question_cache_dao.dart';
 import 'data/mock/mock_auth_repository.dart';
 import 'data/mock/mock_challenge_repository.dart';
 import 'data/mock/mock_data.dart';
 import 'data/mock/mock_leaderboard_repository.dart';
-import 'data/mock/mock_player_stats_repository.dart';
 import 'data/remote/api_client.dart';
 import 'data/remote/interceptors/error_mapping_interceptor.dart';
 import 'data/remote/interceptors/retry_interceptor.dart';
@@ -31,6 +31,7 @@ import 'data/repositories/player_stats_repository.dart';
 import 'data/repositories/quiz_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'data/repositories/sqlite_pack_repository.dart';
+import 'data/repositories/sqlite_player_stats_repository.dart';
 import 'data/sync/connectivity_service.dart';
 import 'data/sync/sync_service.dart';
 import 'features/auth/view_models/auth_view_model.dart';
@@ -110,6 +111,9 @@ Future<void> main() async {
         Provider<PackDao>(
           create: (context) => PackDao(context.read<AppDatabase>()),
         ),
+        Provider<MatchDao>(
+          create: (context) => MatchDao(context.read<AppDatabase>()),
+        ),
 
         // Open Trivia DB data source on the shared Dio client.
         Provider<TriviaApi>(
@@ -138,9 +142,6 @@ Future<void> main() async {
             context.read<PackDao>(),
             context.read<AuthRepository>(),
           ),
-        ),
-        Provider<PlayerStatsRepository>(
-          create: (_) => MockPlayerStatsRepository(),
         ),
 
         // App-wide view-models.
@@ -177,6 +178,14 @@ Future<void> main() async {
             );
           },
           dispose: (_, service) => service.dispose(),
+        ),
+        // After SyncService: saving a match asks it to upload the score.
+        Provider<PlayerStatsRepository>(
+          create: (context) => SqlitePlayerStatsRepository(
+            context.read<MatchDao>(),
+            context.read<AuthRepository>(),
+            context.read<SyncService>(),
+          ),
         ),
         // App-wide so the running game and its countdown survive rotation
         // and navigation (setup -> game -> results).
