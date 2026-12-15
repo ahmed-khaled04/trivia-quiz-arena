@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../models/question_pack.dart';
 import 'app_database.dart';
 
-/// Reads question packs and their questions from SQLite.
+/// Reads, saves and deletes question packs and their questions in SQLite.
 ///
 /// Uses the `question_packs` and `pack_questions` tables created by
 /// AppDatabase. `updated_at` is stored in milliseconds since epoch, and each
@@ -12,6 +12,63 @@ class PackDao {
   const PackDao(this._database);
 
   final AppDatabase _database;
+
+  /// Saves [pack] for [ownerId], replacing any older copy of it and all of
+  /// its old questions. Everything is written in one transaction, so a pack
+  /// is never left half saved.
+  Future<void> savePack(QuestionPack pack, {required String ownerId}) =>
+      _database.withDatabase(
+        (database) => database.transaction((txn) async {
+          await txn.delete(
+            'pack_questions',
+            where: 'pack_id = ?',
+            whereArgs: [pack.id],
+          );
+          // Insert the pack, or update it when it already exists.
+          await txn.execute(
+            '''
+            INSERT INTO question_packs (
+              id, owner_id, title, description, author_name, is_shared,
+              updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              owner_id = excluded.owner_id,
+              title = excluded.title,
+              description = excluded.description,
+              author_name = excluded.author_name,
+              is_shared = excluded.is_shared,
+              updated_at = excluded.updated_at
+            ''',
+            [
+              pack.id,
+              ownerId,
+              pack.title,
+              pack.description,
+              pack.authorName,
+              pack.isShared ? 1 : 0,
+              pack.updatedAt.millisecondsSinceEpoch,
+            ],
+          );
+          for (var i = 0; i < pack.questions.length; i++) {
+            final question = pack.questions[i];
+            await txn.insert('pack_questions', {
+              'id': question.id,
+              'pack_id': pack.id,
+              'position': i,
+              'text': question.text,
+              'options': jsonEncode(question.options),
+              'correct_index': question.correctIndex,
+            });
+          }
+        }),
+      );
+
+  /// Deletes the pack with [id]. Its questions are removed by the
+  /// `ON DELETE CASCADE` foreign key on `pack_questions`.
+  Future<void> deletePack(String id) => _database.withDatabase(
+    (database) =>
+        database.delete('question_packs', where: 'id = ?', whereArgs: [id]),
+  );
 
   /// The packs owned by [ownerId], most recently updated first, each with
   /// its questions in order.
