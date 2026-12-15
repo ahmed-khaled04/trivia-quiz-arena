@@ -1,8 +1,7 @@
 import 'dart:convert';
 
-import 'package:sqflite_common/sqlite_api.dart';
-
 import '../models/question_pack.dart';
+import 'app_database.dart';
 
 /// Reads, saves and deletes question packs and their questions in SQLite.
 ///
@@ -10,100 +9,120 @@ import '../models/question_pack.dart';
 /// AppDatabase. `updated_at` is stored in milliseconds since epoch, and each
 /// question's `options` as a JSON list.
 class PackDao {
-  PackDao(this._db);
+  const PackDao(this._database);
 
-  final Database _db;
+  final AppDatabase _database;
 
   /// Saves [pack] for [ownerId], replacing any older copy of it and all of
   /// its old questions. Everything is written in one transaction, so a pack
   /// is never left half saved.
-  Future<void> savePack(QuestionPack pack, {required String ownerId}) {
-    return _db.transaction((txn) async {
-      await txn.delete(
-        'pack_questions',
-        where: 'pack_id = ?',
-        whereArgs: [pack.id],
+  Future<void> savePack(QuestionPack pack, {required String ownerId}) =>
+      _database.withDatabase(
+        (database) => database.transaction((txn) async {
+          await txn.delete(
+            'pack_questions',
+            where: 'pack_id = ?',
+            whereArgs: [pack.id],
+          );
+          // Insert the pack, or update it when it already exists.
+          await txn.execute(
+            '''
+            INSERT INTO question_packs (
+              id, owner_id, title, description, author_name, is_shared,
+              updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              owner_id = excluded.owner_id,
+              title = excluded.title,
+              description = excluded.description,
+              author_name = excluded.author_name,
+              is_shared = excluded.is_shared,
+              updated_at = excluded.updated_at
+            ''',
+            [
+              pack.id,
+              ownerId,
+              pack.title,
+              pack.description,
+              pack.authorName,
+              pack.isShared ? 1 : 0,
+              pack.updatedAt.millisecondsSinceEpoch,
+            ],
+          );
+          for (var i = 0; i < pack.questions.length; i++) {
+            final question = pack.questions[i];
+            await txn.insert('pack_questions', {
+              'id': question.id,
+              'pack_id': pack.id,
+              'position': i,
+              'text': question.text,
+              'options': jsonEncode(question.options),
+              'correct_index': question.correctIndex,
+            });
+          }
+        }),
       );
-      await txn.insert('question_packs', {
-        'id': pack.id,
-        'owner_id': ownerId,
-        'title': pack.title,
-        'description': pack.description,
-        'author_name': pack.authorName,
-        'is_shared': pack.isShared ? 1 : 0,
-        'updated_at': pack.updatedAt.millisecondsSinceEpoch,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-      for (var i = 0; i < pack.questions.length; i++) {
-        final question = pack.questions[i];
-        await txn.insert('pack_questions', {
-          'id': question.id,
-          'pack_id': pack.id,
-          'position': i,
-          'text': question.text,
-          'options': jsonEncode(question.options),
-          'correct_index': question.correctIndex,
-        });
-      }
-    });
-  }
 
   /// Deletes the pack with [id]. Its questions are removed by the
   /// `ON DELETE CASCADE` foreign key on `pack_questions`.
-  Future<void> deletePack(String id) {
-    return _db.delete('question_packs', where: 'id = ?', whereArgs: [id]);
-  }
+  Future<void> deletePack(String id) => _database.withDatabase(
+    (database) =>
+        database.delete('question_packs', where: 'id = ?', whereArgs: [id]),
+  );
 
   /// The packs owned by [ownerId], most recently updated first, each with
   /// its questions in order.
-  Future<List<QuestionPack>> getPacks(String ownerId) async {
-    final packRows = await _db.query(
-      'question_packs',
-      where: 'owner_id = ?',
-      whereArgs: [ownerId],
-      orderBy: 'updated_at DESC',
-    );
-    if (packRows.isEmpty) return const [];
+  Future<List<QuestionPack>> getPacks(String ownerId) =>
+      _database.withDatabase((database) async {
+        final packRows = await database.query(
+          'question_packs',
+          where: 'owner_id = ?',
+          whereArgs: [ownerId],
+          orderBy: 'updated_at DESC',
+        );
+        if (packRows.isEmpty) return const <QuestionPack>[];
 
-    // Load the questions of all these packs in one query, then group them.
-    final questionRows = await _db.rawQuery(
-      'SELECT pq.* FROM pack_questions pq '
-      'JOIN question_packs qp ON qp.id = pq.pack_id '
-      'WHERE qp.owner_id = ? '
-      'ORDER BY pq.pack_id, pq.position',
-      [ownerId],
-    );
-    final questionsByPack = <String, List<PackQuestion>>{};
-    for (final row in questionRows) {
-      final packId = row['pack_id'] as String;
-      questionsByPack.putIfAbsent(packId, () => []).add(_questionFrom(row));
-    }
+        // Load the questions of all these packs in one query, then group them.
+        final questionRows = await database.rawQuery(
+          'SELECT pq.* FROM pack_questions pq '
+          'JOIN question_packs qp ON qp.id = pq.pack_id '
+          'WHERE qp.owner_id = ? '
+          'ORDER BY pq.pack_id, pq.position',
+          [ownerId],
+        );
+        final questionsByPack = <String, List<PackQuestion>>{};
+        for (final row in questionRows) {
+          final packId = row['pack_id'] as String;
+          questionsByPack.putIfAbsent(packId, () => []).add(_questionFrom(row));
+        }
 
-    return [
-      for (final row in packRows)
-        _packFrom(row, questionsByPack[row['id']] ?? const []),
-    ];
-  }
+        return [
+          for (final row in packRows)
+            _packFrom(row, questionsByPack[row['id']] ?? const []),
+        ];
+      });
 
   /// The pack with [id] and its questions in order, or null if there is none.
-  Future<QuestionPack?> getPack(String id) async {
-    final packRows = await _db.query(
-      'question_packs',
-      where: 'id = ?',
-      whereArgs: [id],
-      limit: 1,
-    );
-    if (packRows.isEmpty) return null;
+  Future<QuestionPack?> getPack(String id) =>
+      _database.withDatabase((database) async {
+        final packRows = await database.query(
+          'question_packs',
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        if (packRows.isEmpty) return null;
 
-    final questionRows = await _db.query(
-      'pack_questions',
-      where: 'pack_id = ?',
-      whereArgs: [id],
-      orderBy: 'position',
-    );
-    return _packFrom(packRows.first, [
-      for (final row in questionRows) _questionFrom(row),
-    ]);
-  }
+        final questionRows = await database.query(
+          'pack_questions',
+          where: 'pack_id = ?',
+          whereArgs: [id],
+          orderBy: 'position',
+        );
+        return _packFrom(packRows.first, [
+          for (final row in questionRows) _questionFrom(row),
+        ]);
+      });
 
   QuestionPack _packFrom(
     Map<String, Object?> row,
