@@ -6,8 +6,8 @@ import 'auth_repository.dart';
 /// [AuthRepository] backed by Firebase Authentication.
 ///
 /// Players sign in with an email account or anonymously as a guest; both get
-/// a Firebase uid. The remaining account actions throw until they are
-/// connected to Firebase.
+/// a Firebase uid, and a guest keeps theirs when upgrading to an account.
+/// Changing the password throws until it is connected to Firebase.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository(this._auth);
 
@@ -84,11 +84,26 @@ class FirebaseAuthRepository implements AuthRepository {
   });
 
   @override
-  Future<Player> upgradeGuest(
-    String nickname,
-    String email,
-    String password,
-  ) async => throw Exception('Upgrading a guest is not available yet.');
+  Future<Player> upgradeGuest(String nickname, String email, String password) =>
+      _guard(() async {
+        final player = _player;
+        final user = _auth.currentUser;
+        if (player == null || !player.isGuest || user == null) {
+          throw Exception('Only guests can create an account here.');
+        }
+        // Nickname first: if either step fails the player is still a guest
+        // and can try again.
+        await user.updateDisplayName(nickname.trim());
+        // Adds the email to the guest's own user, so the uid stays the same.
+        await user.linkWithCredential(
+          EmailAuthProvider.credential(email: email.trim(), password: password),
+        );
+        return _player = player.copyWith(
+          nickname: nickname.trim(),
+          email: email.trim(),
+          isGuest: false,
+        );
+      });
 
   @override
   Future<void> changePassword({
@@ -100,11 +115,12 @@ class FirebaseAuthRepository implements AuthRepository {
     final name = user.displayName?.trim() ?? '';
     return Player(
       id: user.uid,
-      nickname: name.isNotEmpty
-          ? name
-          : user.isAnonymous
+      // A guest can have a display name left by an unfinished upgrade.
+      nickname: user.isAnonymous
           ? 'Guest'
-          : 'Player',
+          : name.isEmpty
+          ? 'Player'
+          : name,
       email: user.email,
       isGuest: user.isAnonymous,
     );
@@ -125,7 +141,8 @@ class FirebaseAuthRepository implements AuthRepository {
     'user-not-found' ||
     'wrong-password' => 'Invalid email or password.',
     'invalid-email' => 'Please enter a valid email.',
-    'email-already-in-use' => 'An account with this email already exists.',
+    'email-already-in-use' ||
+    'credential-already-in-use' => 'An account with this email already exists.',
     'weak-password' => 'Please choose a stronger password.',
     'user-disabled' => 'This account has been disabled.',
     'too-many-requests' => 'Too many attempts. Please try again later.',
