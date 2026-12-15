@@ -9,12 +9,12 @@ import 'data/local/app_database.dart';
 import 'data/local/category_dao.dart';
 import 'data/local/database_key.dart';
 import 'data/local/database_lifecycle.dart';
+import 'data/local/pack_dao.dart';
 import 'data/local/question_cache_dao.dart';
 import 'data/mock/mock_auth_repository.dart';
 import 'data/mock/mock_challenge_repository.dart';
 import 'data/mock/mock_data.dart';
 import 'data/mock/mock_leaderboard_repository.dart';
-import 'data/mock/mock_pack_repository.dart';
 import 'data/mock/mock_player_stats_repository.dart';
 import 'data/remote/api_client.dart';
 import 'data/remote/interceptors/error_mapping_interceptor.dart';
@@ -30,6 +30,7 @@ import 'data/repositories/pack_repository.dart';
 import 'data/repositories/player_stats_repository.dart';
 import 'data/repositories/quiz_repository.dart';
 import 'data/repositories/settings_repository.dart';
+import 'data/repositories/sqlite_pack_repository.dart';
 import 'data/sync/connectivity_service.dart';
 import 'data/sync/sync_service.dart';
 import 'features/auth/view_models/auth_view_model.dart';
@@ -106,6 +107,9 @@ Future<void> main() async {
         Provider<QuestionCacheDao>(
           create: (context) => QuestionCacheDao(context.read<AppDatabase>()),
         ),
+        Provider<PackDao>(
+          create: (context) => PackDao(context.read<AppDatabase>()),
+        ),
 
         // Open Trivia DB data source on the shared Dio client.
         Provider<TriviaApi>(
@@ -129,7 +133,12 @@ Future<void> main() async {
           create: (_) => MockLeaderboardRepository(),
         ),
         Provider<ChallengeRepository>(create: (_) => MockChallengeRepository()),
-        Provider<PackRepository>(create: (_) => MockPackRepository()),
+        Provider<PackRepository>(
+          create: (context) => SqlitePackRepository(
+            context.read<PackDao>(),
+            context.read<AuthRepository>(),
+          ),
+        ),
         Provider<PlayerStatsRepository>(
           create: (_) => MockPlayerStatsRepository(),
         ),
