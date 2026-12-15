@@ -7,7 +7,6 @@ import 'auth_repository.dart';
 ///
 /// Players sign in with an email account or anonymously as a guest; both get
 /// a Firebase uid, and a guest keeps theirs when upgrading to an account.
-/// Changing the password throws until it is connected to Firebase.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository(this._auth);
 
@@ -109,7 +108,26 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
-  }) async => throw Exception('Changing the password is not available yet.');
+  }) => _guard(() async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (_player == null || user == null || email == null) {
+      throw Exception('Please sign in again.');
+    }
+    // Firebase only changes the password after a recent sign-in, so this
+    // both checks the current password and meets that rule.
+    try {
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email, password: currentPassword),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'invalid-credential' || e.code == 'wrong-password') {
+        throw Exception('Current password is incorrect.');
+      }
+      rethrow;
+    }
+    await user.updatePassword(newPassword);
+  });
 
   static Player _playerFrom(User user) {
     final name = user.displayName?.trim() ?? '';
