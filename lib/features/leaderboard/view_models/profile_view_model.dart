@@ -7,9 +7,14 @@ import '../../../data/models/player.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/challenge_repository.dart';
 import '../../../data/repositories/player_stats_repository.dart';
+import 'profile_stats.dart';
 
 /// State of the Profile tab: the signed-in player's nickname, lifetime
 /// stats, accuracy per category, friend challenges and match history.
+///
+/// The lifetime stats are worked out from the match history saved on this
+/// device ([ProfileStats.fromHistory]), so they match the history list and
+/// work offline.
 ///
 /// Screen-scoped: ProfileView creates it and calls [load] once.
 class ProfileViewModel extends ChangeNotifier {
@@ -34,6 +39,7 @@ class ProfileViewModel extends ChangeNotifier {
   List<Challenge> _sentChallenges = const [];
   List<Challenge> _receivedChallenges = const [];
   List<MatchResult> _matchHistory = const [];
+  ProfileStats _stats = ProfileStats.empty;
   Future<void>? _pendingLoad;
   bool _disposed = false;
 
@@ -54,14 +60,17 @@ class ProfileViewModel extends ChangeNotifier {
   /// True for a guest session (no account, progress is not saved).
   bool get isGuest => _player?.isGuest ?? false;
 
-  int get gamesPlayed => _player?.gamesPlayed ?? 0;
-  int get totalScore => _player?.totalScore ?? 0;
+  /// Finished games in the match history; 0 until the first load ends.
+  int get gamesPlayed => _stats.gamesPlayed;
+
+  /// Sum of the scores in the match history.
+  int get totalScore => _stats.totalScore;
 
   /// Lifetime share of correct answers as a whole percentage, e.g. 72.
-  int get accuracyPercent => ((_player?.accuracy ?? 0) * 100).round();
+  int get accuracyPercent => _stats.accuracyPercent;
 
   /// Longest run of consecutive days with a finished game.
-  int get bestStreakDays => _player?.bestStreakDays ?? 0;
+  int get bestStreakDays => _stats.bestStreakDays;
 
   /// Accuracy in each category the player has answered at least one
   /// question in.
@@ -82,11 +91,21 @@ class ProfileViewModel extends ChangeNotifier {
     _pendingLoad = null;
   });
 
+  /// Loads again after a change was saved (e.g. a finished game). Unlike
+  /// [load], a load that is already running is not enough, because it may
+  /// have read the data before the change: this waits for it, then loads.
+  Future<void> refresh() async {
+    final running = _pendingLoad;
+    if (running != null) await running;
+    if (_disposed) return;
+    await load();
+  }
+
   Future<void> _load() async {
     _isLoading = true;
     _errorMessage = null;
-    // The player is kept in memory by the auth repository, so the header
-    // and lifetime stats show straight away.
+    // The player is kept in memory by the auth repository, so the nickname
+    // shows straight away; the stats follow with the history.
     _player = _authRepository.currentPlayer;
     _notify();
 
@@ -107,6 +126,7 @@ class ProfileViewModel extends ChangeNotifier {
       _matchHistory = List.unmodifiable(
         [...history]..sort((a, b) => b.playedAt.compareTo(a.playedAt)),
       );
+      _stats = ProfileStats.fromHistory(history);
       _hasLoaded = true;
     } catch (_) {
       // Keep whatever was shown before; only report the failure.

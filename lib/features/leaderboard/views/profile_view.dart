@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
+import '../../game/view_models/game_view_model.dart';
 import '../view_models/profile_view_model.dart';
 import '../widgets/accuracy_chart.dart';
 import '../widgets/challenges_section.dart';
@@ -54,8 +55,46 @@ class _ProfileScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: _ProfileBody(vm: vm),
+      body: _ReloadAfterGames(child: _ProfileBody(vm: vm)),
     );
+  }
+}
+
+/// Reloads the Profile once each finished game has been saved. The tab is
+/// kept alive between visits, so without this its stats and history would
+/// stay as they were when it first opened.
+class _ReloadAfterGames extends StatefulWidget {
+  const _ReloadAfterGames({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ReloadAfterGames> createState() => _ReloadAfterGamesState();
+}
+
+class _ReloadAfterGamesState extends State<_ReloadAfterGames> {
+  bool _started = false;
+  Future<void>? _seenSave;
+
+  @override
+  Widget build(BuildContext context) {
+    // A new future for every finished game; null without a GameViewModel.
+    final save = context.select<GameViewModel?, Future<void>?>(
+      (game) => game?.pendingSave,
+    );
+    if (!_started) {
+      // A game saved before the Profile opened is in its first load.
+      _started = true;
+      _seenSave = save;
+    } else if (save != null && !identical(save, _seenSave)) {
+      _seenSave = save;
+      final vm = context.read<ProfileViewModel>();
+      // The save never throws; reload even if it failed, like a refresh.
+      save.whenComplete(() {
+        if (mounted) vm.refresh();
+      });
+    }
+    return widget.child;
   }
 }
 

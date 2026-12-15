@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quiz_arena/data/models/answer_record.dart';
 import 'package:quiz_arena/data/models/category_accuracy.dart';
 import 'package:quiz_arena/data/models/challenge.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
@@ -49,8 +52,12 @@ class _FakeStatsRepository implements PlayerStatsRepository {
     return accuracy;
   }
 
+  /// While set, the history waits for it; to test calls during a load.
+  Completer<void>? gate;
+
   @override
   Future<List<MatchResult>> getMatchHistory() async {
+    await gate?.future;
     if (fail) throw Exception('offline');
     return history;
   }
@@ -62,14 +69,40 @@ class _FakeStatsRepository implements PlayerStatsRepository {
   Future<void> saveMatch(MatchResult result) async {}
 }
 
-MatchResult _match(String id, int daysAgo) => MatchResult(
+const _question = Question(
+  id: 'q1',
+  category: 'History',
+  difficulty: Difficulty.easy,
+  text: 'Who?',
+  correctAnswer: 'A',
+  incorrectAnswers: ['B', 'C', 'D'],
+);
+
+/// A solo match [daysAgo] days before 10 December 2026 worth [score], with
+/// [correct] right answers out of [answered].
+MatchResult _match(
+  String id,
+  int daysAgo, {
+  int score = 300,
+  int correct = 0,
+  int answered = 0,
+}) => MatchResult(
   id: id,
   mode: GameMode.solo,
   category: 'History',
   difficulty: Difficulty.easy,
   playedAt: DateTime(2026, 12, 10 - daysAgo),
-  totalScore: 300,
-  answers: const [],
+  totalScore: score,
+  answers: [
+    for (var i = 0; i < answered; i++)
+      AnswerRecord(
+        question: _question,
+        chosenAnswer: i < correct ? 'A' : 'B',
+        isCorrect: i < correct,
+        timeTaken: const Duration(seconds: 2),
+        pointsEarned: i < correct ? 100 : 0,
+      ),
+  ],
 );
 
 Challenge _challenge(String id, int daysAgo, {bool received = false}) =>
@@ -141,9 +174,6 @@ void main() {
     expect(notified, 2);
     expect(vm.nickname, 'QuizNinja');
     expect(vm.isGuest, isFalse);
-    expect(vm.gamesPlayed, 42);
-    expect(vm.totalScore, 18450);
-    expect(vm.bestStreakDays, 12);
   });
 
   test('the player shows before the stats arrive', () {
@@ -156,35 +186,26 @@ void main() {
     expect(vm.nickname, 'QuizNinja');
   });
 
-  test('accuracyPercent rounds to a whole percentage', () async {
-    final vm = _vm();
-
-    await vm.load();
-
-    // 286 / 400 = 71.5% -> 72.
-    expect(vm.accuracyPercent, 72);
-  });
-
-  test('a guest is marked as guest with zero stats', () async {
+  test('a guest is marked as guest', () async {
     final vm = _vm(player: FakeAuthRepository.guest);
 
     await vm.load();
 
     expect(vm.isGuest, isTrue);
     expect(vm.nickname, 'Guest');
-    expect(vm.gamesPlayed, 0);
-    expect(vm.accuracyPercent, 0);
   });
 
   test('signed out shows the guest name and zeros', () async {
-    final vm = _vm(player: null);
+    final vm = _vm(player: null, stats: _FakeStatsRepository()..history = []);
 
     await vm.load();
 
     expect(vm.nickname, ProfileViewModel.guestName);
     expect(vm.isGuest, isFalse);
+    expect(vm.gamesPlayed, 0);
     expect(vm.totalScore, 0);
     expect(vm.accuracyPercent, 0);
+    expect(vm.bestStreakDays, 0);
   });
 
   test('a blank nickname falls back to the guest name', () async {
@@ -293,5 +314,121 @@ void main() {
     await vm.load();
 
     expect(vm.matchHistory.map((m) => m.id), ['m-new', 'm-old']);
+  });
+
+  group('lifetime stats', () {
+    test('come from the match history', () async {
+      final stats = _FakeStatsRepository()
+        ..history = [
+          _match('a', 2, score: 400, correct: 3, answered: 4),
+          _match('b', 1, score: 250, correct: 1, answered: 4),
+          _match('c', 0, score: 100),
+        ];
+      final vm = _vm(stats: stats);
+
+      await vm.load();
+
+      expect(vm.gamesPlayed, 3);
+      expect(vm.totalScore, 750);
+      expect(vm.accuracyPercent, 50);
+      // 8, 9 and 10 December.
+      expect(vm.bestStreakDays, 3);
+    });
+
+    test("ignore the player's stored stats", () async {
+      // _player says 42 games; the history has 2.
+      final vm = _vm();
+
+      await vm.load();
+
+      expect(vm.gamesPlayed, 2);
+      expect(vm.totalScore, 600);
+      expect(vm.bestStreakDays, 1);
+    });
+
+    test('accuracy rounds to a whole percentage', () async {
+      final stats = _FakeStatsRepository()
+        ..history = [_match('a', 0, correct: 2, answered: 3)];
+      final vm = _vm(stats: stats);
+
+      await vm.load();
+
+      // 2 / 3 = 66.7% -> 67.
+      expect(vm.accuracyPercent, 67);
+    });
+
+    test('are zero until the history arrives', () {
+      final vm = _vm();
+
+      vm.load(); // not awaited
+
+      expect(vm.gamesPlayed, 0);
+      expect(vm.totalScore, 0);
+    });
+
+    test('an empty history gives zeros', () async {
+      final vm = _vm(stats: _FakeStatsRepository()..history = []);
+
+      await vm.load();
+
+      expect(vm.gamesPlayed, 0);
+      expect(vm.accuracyPercent, 0);
+      expect(vm.bestStreakDays, 0);
+    });
+
+    test('a failed refresh keeps the stats already shown', () async {
+      final stats = _FakeStatsRepository();
+      final vm = _vm(stats: stats);
+      await vm.load();
+
+      stats.fail = true;
+      await vm.load();
+
+      expect(vm.gamesPlayed, 2);
+      expect(vm.totalScore, 600);
+    });
+  });
+
+  group('refresh', () {
+    test('shows a match saved since the last load', () async {
+      final stats = _FakeStatsRepository();
+      final vm = _vm(stats: stats);
+      await vm.load();
+
+      stats.history = [...stats.history, _match('m-newest', 0, score: 50)];
+      await vm.refresh();
+
+      expect(vm.gamesPlayed, 3);
+      expect(vm.totalScore, 650);
+      expect(vm.matchHistory.map((m) => m.id), contains('m-newest'));
+    });
+
+    test('loads again after a load that was already running', () async {
+      final stats = _FakeStatsRepository()..gate = Completer<void>();
+      final vm = _vm(stats: stats);
+      final running = vm.load();
+
+      // The match is saved while the first load is still running.
+      stats.history = [...stats.history, _match('m-newest', 0)];
+      final refreshed = vm.refresh();
+      stats.gate!.complete();
+      await Future.wait([running, refreshed]);
+
+      expect(stats.loads, 2);
+      expect(vm.gamesPlayed, 3);
+    });
+
+    test('does nothing once the screen is gone', () async {
+      final stats = _FakeStatsRepository()..gate = Completer<void>();
+      final vm = _vm(stats: stats);
+      final running = vm.load();
+      final refreshed = vm.refresh();
+
+      vm.dispose();
+      stats.gate!.complete();
+      await Future.wait([running, refreshed]);
+
+      expect(stats.loads, 1);
+    });
   });
 }
