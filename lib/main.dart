@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -21,6 +22,7 @@ import 'data/remote/api_client.dart';
 import 'data/remote/interceptors/error_mapping_interceptor.dart';
 import 'data/remote/interceptors/retry_interceptor.dart';
 import 'data/remote/interceptors/token_interceptor.dart';
+import 'data/remote/player_profile_store.dart';
 import 'data/remote/rate_limiter.dart';
 import 'data/remote/trivia_api.dart';
 import 'data/repositories/api_quiz_repository.dart';
@@ -131,7 +133,10 @@ Future<void> main() async {
         // implementations here without touching any view or view-model.
         Provider<SettingsRepository>.value(value: settingsRepository),
         Provider<AuthRepository>(
-          create: (_) => FirebaseAuthRepository(FirebaseAuth.instance),
+          create: (_) => FirebaseAuthRepository(
+            FirebaseAuth.instance,
+            PlayerProfileStore(FirebaseFirestore.instance),
+          ),
         ),
         Provider<QuizRepository>(
           create: (context) => ApiQuizRepository(
