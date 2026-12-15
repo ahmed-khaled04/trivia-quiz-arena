@@ -5,9 +5,9 @@ import 'auth_repository.dart';
 
 /// [AuthRepository] backed by Firebase Authentication.
 ///
-/// Email sign-in, registration and password reset use real accounts. Guests
-/// are still local to this device, and the remaining account actions throw
-/// until they are connected to Firebase.
+/// Players sign in with an email account or anonymously as a guest; both get
+/// a Firebase uid. The remaining account actions throw until they are
+/// connected to Firebase.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository(this._auth);
 
@@ -48,11 +48,11 @@ class FirebaseAuthRepository implements AuthRepository {
       });
 
   @override
-  Future<Player> signInAsGuest() async => _player = Player(
-    id: 'guest-${DateTime.now().microsecondsSinceEpoch}',
-    nickname: 'Guest',
-    isGuest: true,
-  );
+  Future<Player> signInAsGuest() => _guard(() async {
+    // Returns the same guest if one is already signed in on this device.
+    final credential = await _auth.signInAnonymously();
+    return _player = _playerFrom(credential.user!);
+  });
 
   @override
   Future<void> signOut() => _guard(() async {
@@ -65,9 +65,7 @@ class FirebaseAuthRepository implements AuthRepository {
       _guard(() async {
         final player = _player;
         if (player == null) throw Exception('Please sign in again.');
-        if (!player.isGuest) {
-          await _auth.currentUser?.updateDisplayName(nickname.trim());
-        }
+        await _auth.currentUser?.updateDisplayName(nickname.trim());
         // The avatar is kept in memory until profiles are stored in Firestore.
         return _player = player.copyWith(
           nickname: nickname.trim(),
@@ -102,8 +100,13 @@ class FirebaseAuthRepository implements AuthRepository {
     final name = user.displayName?.trim() ?? '';
     return Player(
       id: user.uid,
-      nickname: name.isEmpty ? 'Player' : name,
+      nickname: name.isNotEmpty
+          ? name
+          : user.isAnonymous
+          ? 'Guest'
+          : 'Player',
       email: user.email,
+      isGuest: user.isAnonymous,
     );
   }
 
@@ -128,7 +131,7 @@ class FirebaseAuthRepository implements AuthRepository {
     'too-many-requests' => 'Too many attempts. Please try again later.',
     'network-request-failed' =>
       'No internet connection. Please check it and try again.',
-    'operation-not-allowed' => 'Email sign-in is not enabled.',
+    'operation-not-allowed' => 'This sign-in method is not enabled.',
     _ => 'Something went wrong. Please try again.',
   };
 }
