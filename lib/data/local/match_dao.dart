@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/utils/week_id.dart';
 import '../models/answer_record.dart';
+import '../models/category_accuracy.dart';
 import '../models/difficulty.dart';
 import '../models/game_mode.dart';
 import '../models/match_result.dart';
@@ -150,6 +151,37 @@ class MatchDao {
         return _matchFrom(matchRows.first, [
           for (final row in answerRows) _answerFrom(row),
         ]);
+      });
+
+  /// Correct and total answers of [playerId] in each question category,
+  /// calculated by one GROUP BY query.
+  ///
+  /// The category comes from each answer's question (a mixed "Any category"
+  /// game has questions from many categories). Custom pack games are left
+  /// out because their questions have no real category.
+  Future<List<CategoryAccuracy>> getCategoryAccuracy(String playerId) =>
+      _database.withDatabase((database) async {
+        final rows = await database.rawQuery(
+          '''
+          SELECT json_extract(ma.question, '\$.category') AS category_name,
+                 SUM(ma.is_correct) AS correct,
+                 COUNT(*) AS total
+          FROM match_answers ma
+          JOIN matches m ON m.id = ma.match_id
+          WHERE m.player_id = ? AND m.mode <> ?
+          GROUP BY category_name
+          ORDER BY category_name
+          ''',
+          [playerId, GameMode.customPack.name],
+        );
+        return [
+          for (final row in rows)
+            CategoryAccuracy(
+              categoryName: row['category_name'] as String,
+              correct: row['correct'] as int,
+              total: row['total'] as int,
+            ),
+        ];
       });
 
   MatchResult _matchFrom(Map<String, Object?> row, List<AnswerRecord> answers) {

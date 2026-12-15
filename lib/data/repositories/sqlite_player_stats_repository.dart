@@ -30,9 +30,12 @@ class SqlitePlayerStatsRepository implements PlayerStatsRepository {
   @override
   Future<MatchResult?> getMatch(String id) => _matchDao.getMatch(id);
 
-  /// Calculated with SQL in the "Accuracy per category" task.
   @override
-  Future<List<CategoryAccuracy>> getCategoryAccuracy() async => const [];
+  Future<List<CategoryAccuracy>> getCategoryAccuracy() async {
+    final player = _authRepository.currentPlayer;
+    if (player == null) return const [];
+    return _matchDao.getCategoryAccuracy(player.id);
+  }
 
   @override
   Future<void> saveMatch(MatchResult result) async {
