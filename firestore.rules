@@ -8,6 +8,54 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid;
     }
 
+    // Proof that a match was counted on the leaderboards. The id is
+    // "{uid}_{matchId}", so players can only check and add their own, and it
+    // is never changed or deleted, so a match cannot be counted twice. The
+    // check works from the id because the document is read before it exists.
+    match /uploaded_matches/{key} {
+      allow get: if request.auth != null
+        && key.matches(request.auth.uid + '_.+');
+      allow create: if request.auth != null
+        && key.matches(request.auth.uid + '_.+')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'matchId', 'score', 'uploadedAt']);
+    }
+
+    // Leaderboards: signed-in players can read them, each player writes only
+    // their own score, and a score never goes down.
+    match /leaderboard_global/{uid} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && validTotal(request.resource.data)
+        && request.resource.data.totalScore >= 0;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && validTotal(request.resource.data)
+        && request.resource.data.totalScore >= resource.data.totalScore;
+    }
+
+    match /leaderboard_weekly/{weekId}/scores/{uid} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && validBest(request.resource.data)
+        && request.resource.data.bestScore >= 0;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && validBest(request.resource.data)
+        && request.resource.data.bestScore >= resource.data.bestScore;
+    }
+
+    function validTotal(data) {
+      return data.keys().hasOnly(['nickname', 'totalScore'])
+        && data.nickname is string
+        && data.totalScore is int;
+    }
+
+    function validBest(data) {
+      return data.keys().hasOnly(['nickname', 'bestScore'])
+        && data.nickname is string
+        && data.bestScore is int;
+    }
+
     // Every other collection is blocked until it gets its own rule.
   }
 }

@@ -37,6 +37,7 @@ import 'data/repositories/settings_repository.dart';
 import 'data/repositories/sqlite_pack_repository.dart';
 import 'data/repositories/sqlite_player_stats_repository.dart';
 import 'data/sync/connectivity_service.dart';
+import 'data/sync/score_uploader.dart';
 import 'data/sync/sync_service.dart';
 import 'features/auth/view_models/auth_view_model.dart';
 import 'features/game/view_models/game_view_model.dart';
@@ -169,6 +170,14 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(
           create: (ctx) => AuthViewModel(ctx.read<AuthRepository>()),
+        ),
+        // Before SyncService: it reads the uploader when it is created.
+        Provider<PendingScoreUploader>(
+          create: (context) => FirestoreScoreUploader(
+            FirebaseFirestore.instance,
+            currentUid: () => FirebaseAuth.instance.currentUser?.uid,
+            auth: context.read<AuthRepository>(),
+          ),
         ),
         Provider<SyncService>(
           lazy: false,
