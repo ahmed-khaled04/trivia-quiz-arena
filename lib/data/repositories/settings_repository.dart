@@ -27,6 +27,12 @@ abstract interface class SettingsRepository {
   GameplayPrefs loadGameplayPrefs();
 
   Future<void> saveGameplayPrefs(GameplayPrefs prefs);
+
+  /// The saved Open Trivia DB session token, or null if none was saved.
+  String? loadApiToken();
+
+  /// Saves the Open Trivia DB session token; null clears it.
+  Future<void> saveApiToken(String? token);
 }
 
 class SharedPrefsSettingsRepository implements SettingsRepository {
@@ -40,6 +46,7 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
   static const _secondsKey = 'gameplay_seconds_per_question';
   static const _showCorrectKey = 'gameplay_show_correct_answer';
   static const _vibrateKey = 'gameplay_vibrate_on_answer';
+  static const _apiTokenKey = 'api_session_token';
 
   final SharedPreferences _prefs;
   bool _onboardingSeen;
@@ -128,5 +135,17 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
     await _prefs.setInt(_secondsKey, prefs.secondsPerQuestion);
     await _prefs.setBool(_showCorrectKey, prefs.showCorrectAnswer);
     await _prefs.setBool(_vibrateKey, prefs.vibrateOnAnswer);
+  }
+
+  @override
+  String? loadApiToken() => _prefs.getString(_apiTokenKey);
+
+  @override
+  Future<void> saveApiToken(String? token) async {
+    if (token == null) {
+      await _prefs.remove(_apiTokenKey);
+    } else {
+      await _prefs.setString(_apiTokenKey, token);
+    }
   }
 }
