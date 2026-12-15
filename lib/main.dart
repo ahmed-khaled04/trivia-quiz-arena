@@ -16,12 +16,13 @@ import 'data/mock/mock_data.dart';
 import 'data/mock/mock_leaderboard_repository.dart';
 import 'data/mock/mock_pack_repository.dart';
 import 'data/mock/mock_player_stats_repository.dart';
-import 'data/mock/mock_quiz_repository.dart';
 import 'data/remote/api_client.dart';
 import 'data/remote/interceptors/error_mapping_interceptor.dart';
 import 'data/remote/interceptors/retry_interceptor.dart';
 import 'data/remote/interceptors/token_interceptor.dart';
 import 'data/remote/rate_limiter.dart';
+import 'data/remote/trivia_api.dart';
+import 'data/repositories/api_quiz_repository.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/challenge_repository.dart';
 import 'data/repositories/leaderboard_repository.dart';
@@ -106,12 +107,24 @@ Future<void> main() async {
           create: (context) => QuestionCacheDao(context.read<AppDatabase>()),
         ),
 
+        // Open Trivia DB data source on the shared Dio client.
+        Provider<TriviaApi>(
+          create: (context) => TriviaApi(context.read<Dio>()),
+        ),
+
         // Repositories are registered by their abstract type, so view-models
         // only depend on the interface. MS1 uses mocks; MS2 swaps in the real
         // implementations here without touching any view or view-model.
         Provider<SettingsRepository>.value(value: settingsRepository),
         Provider<AuthRepository>(create: (_) => MockAuthRepository()),
-        Provider<QuizRepository>(create: (_) => MockQuizRepository()),
+        Provider<QuizRepository>(
+          create: (context) => ApiQuizRepository(
+            api: context.read<TriviaApi>(),
+            categoryDao: context.read<CategoryDao>(),
+            questionDao: context.read<QuestionCacheDao>(),
+            connectivity: context.read<ConnectivityService>(),
+          ),
+        ),
         Provider<LeaderboardRepository>(
           create: (_) => MockLeaderboardRepository(),
         ),
