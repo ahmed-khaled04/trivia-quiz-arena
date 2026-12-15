@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,8 @@ import 'package:quiz_arena/core/router/app_router.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
 import 'package:quiz_arena/data/mock/mock_challenge_repository.dart';
+import 'package:quiz_arena/data/mock/mock_data.dart';
+import 'package:quiz_arena/data/mock/mock_quiz_repository.dart';
 import 'package:quiz_arena/data/models/category_accuracy.dart';
 import 'package:quiz_arena/data/models/match_result.dart';
 import 'package:quiz_arena/data/models/player.dart';
@@ -15,10 +19,12 @@ import 'package:quiz_arena/data/repositories/player_stats_repository.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 import 'package:quiz_arena/features/game/views/game_view.dart';
 import 'package:quiz_arena/features/leaderboard/views/challenge_details_view.dart';
+import 'package:quiz_arena/features/leaderboard/view_models/profile_stats.dart';
 import 'package:quiz_arena/features/leaderboard/views/profile_view.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/accuracy_chart.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/challenge_tile.dart';
 import 'package:quiz_arena/features/leaderboard/widgets/match_history_tile.dart';
+import 'package:quiz_arena/features/leaderboard/widgets/profile_stats_row.dart';
 import 'package:quiz_arena/features/results/views/match_details_view.dart';
 import 'package:quiz_arena/features/results/widgets/results_summary_card.dart';
 import 'package:quiz_arena/features/settings/views/settings_view.dart';
@@ -63,11 +69,30 @@ class _FakeStatsRepository implements PlayerStatsRepository {
   Future<void> saveMatch(MatchResult result) async {}
 }
 
-/// Just the Profile tab in the app shell, with [stats] as the stats source.
+/// A game whose saves the test controls: [finish] stands for a finished
+/// game whose match is being saved.
+class _FakeGame extends GameViewModel {
+  _FakeGame(PlayerStatsRepository stats)
+    : super(quizRepository: MockQuizRepository(), statsRepository: stats);
+
+  Future<void>? _save;
+
+  @override
+  Future<void>? get pendingSave => _save;
+
+  void finish(Future<void> save) {
+    _save = save;
+    notifyListeners();
+  }
+}
+
+/// Just the Profile tab in the app shell, with [stats] as the stats source
+/// and, when given, [game] as the running game.
 Future<void> _openWithStats(
   WidgetTester tester,
-  PlayerStatsRepository stats,
-) async {
+  PlayerStatsRepository stats, {
+  GameViewModel? game,
+}) async {
   final router = createAppRouter(initialLocation: AppRoutes.profile);
   addTearDown(router.dispose);
   await tester.pumpWidget(
@@ -78,6 +103,7 @@ Future<void> _openWithStats(
         ),
         Provider<PlayerStatsRepository>.value(value: stats),
         Provider<ChallengeRepository>(create: (_) => MockChallengeRepository()),
+        if (game != null) ChangeNotifierProvider.value(value: game),
       ],
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
     ),
@@ -112,12 +138,21 @@ void main() {
     setWindowSize(tester, const Size(390, 844));
     await _openProfile(tester, _player);
 
+    // Worked out from the match history, not the player's stored stats.
+    final stats = ProfileStats.fromHistory(MockData.matchHistory);
+    expect(stats.gamesPlayed, isNot(_player.gamesPlayed));
+    Finder inStats(String text) => find.descendant(
+      of: find.byType(ProfileStatsRow),
+      matching: find.text(text),
+    );
+
     expect(find.byType(ProfileView), findsOneWidget);
     expect(find.text('QuizNinja'), findsOneWidget);
-    expect(find.text('42'), findsOneWidget);
-    expect(find.text('18450'), findsOneWidget);
-    expect(find.text('72%'), findsOneWidget);
-    expect(find.text('12 days'), findsOneWidget);
+    expect(inStats('${stats.gamesPlayed}'), findsOneWidget);
+    expect(inStats('${stats.totalScore}'), findsOneWidget);
+    expect(inStats('${stats.accuracyPercent}%'), findsOneWidget);
+    final days = stats.bestStreakDays;
+    expect(inStats('$days ${days == 1 ? 'day' : 'days'}'), findsOneWidget);
     expect(find.text('Guest'), findsNothing);
   });
 
@@ -127,7 +162,6 @@ void main() {
 
     // Once as the nickname, once as the badge.
     expect(find.text('Guest'), findsNWidgets(2));
-    expect(find.text('0 days'), findsOneWidget);
   });
 
   testWidgets('the Settings icon opens Settings', (tester) async {
@@ -166,7 +200,7 @@ void main() {
     final stats = _FakeStatsRepository()..fail = true;
     await _openWithStats(tester, stats);
 
-    // The player's own stats still show; only the chart failed.
+    // The nickname still shows; only the stats and chart failed.
     expect(find.text('QuizNinja'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Try again'), 200);
     expect(find.byType(BarChart), findsNothing);
@@ -178,6 +212,45 @@ void main() {
     expect(stats.loads, 2);
     expect(find.text('Try again'), findsNothing);
     expect(find.byType(BarChart), findsOneWidget);
+  });
+
+  testWidgets('reloads once a finished game has been saved', (tester) async {
+    setWindowSize(tester, const Size(390, 844));
+    final stats = _FakeStatsRepository();
+    final game = _FakeGame(stats);
+    addTearDown(game.dispose);
+    await _openWithStats(tester, stats, game: game);
+    expect(stats.loads, 1);
+
+    final save = Completer<void>();
+    game.finish(save.future);
+    await tester.pumpAndSettle();
+    // Not before the match is in the database.
+    expect(stats.loads, 1);
+
+    save.complete();
+    // Past the mock challenges' network delay.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(stats.loads, 2);
+
+    // Nothing new saved: no more reloads.
+    game.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(stats.loads, 2);
+  });
+
+  testWidgets('a game saved before Profile opened is not loaded twice', (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(390, 844));
+    final stats = _FakeStatsRepository();
+    final game = _FakeGame(stats)..finish(Future<void>.value());
+    addTearDown(game.dispose);
+
+    await _openWithStats(tester, stats, game: game);
+
+    expect(stats.loads, 1);
   });
 
   testWidgets('lists received and sent challenges', (tester) async {
