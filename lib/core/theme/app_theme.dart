@@ -210,6 +210,17 @@ class AppTheme {
           color: scheme.onPrimary,
         ),
       ),
+      // The default circle of an off switch is `outline`, which is (almost) the
+      // same colour as the track here. Other states keep their defaults.
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ||
+                  states.contains(WidgetState.disabled)
+              ? null
+              : scheme.onSurfaceVariant,
+        ),
+      ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
         linearTrackColor: scheme.surfaceContainerHigh,
