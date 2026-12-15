@@ -61,7 +61,10 @@ void main() {
     test('1', () => expect(mapResponseCode(1), isA<NoResultsException>()));
     test('2', () => expect(mapResponseCode(2), isA<InvalidRequestException>()));
     test('3', () => expect(mapResponseCode(3), isA<ServerException>()));
-    test('4', () => expect(mapResponseCode(4), isA<ServerException>()));
+    test(
+      '4 (still empty after a reset: not enough questions)',
+      () => expect(mapResponseCode(4), isA<NoResultsException>()),
+    );
     test('5', () => expect(mapResponseCode(5), isA<RateLimitException>()));
     test('99', () => expect(mapResponseCode(99), isA<ServerException>()));
   });
