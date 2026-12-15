@@ -17,7 +17,6 @@ import 'data/local/pack_dao.dart';
 import 'data/local/question_cache_dao.dart';
 import 'data/mock/mock_challenge_repository.dart';
 import 'data/mock/mock_data.dart';
-import 'data/mock/mock_leaderboard_repository.dart';
 import 'data/remote/api_client.dart';
 import 'data/remote/interceptors/error_mapping_interceptor.dart';
 import 'data/remote/interceptors/retry_interceptor.dart';
@@ -29,6 +28,7 @@ import 'data/repositories/api_quiz_repository.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/challenge_repository.dart';
 import 'data/repositories/firebase_auth_repository.dart';
+import 'data/repositories/firestore_leaderboard_repository.dart';
 import 'data/repositories/leaderboard_repository.dart';
 import 'data/repositories/pack_repository.dart';
 import 'data/repositories/player_stats_repository.dart';
@@ -148,7 +148,10 @@ Future<void> main() async {
           ),
         ),
         Provider<LeaderboardRepository>(
-          create: (_) => MockLeaderboardRepository(),
+          create: (context) => FirestoreLeaderboardRepository(
+            FirebaseFirestore.instance,
+            auth: context.read<AuthRepository>(),
+          ),
         ),
         Provider<ChallengeRepository>(create: (_) => MockChallengeRepository()),
         Provider<PackRepository>(
