@@ -13,11 +13,18 @@ abstract interface class ChallengeRepository {
   Future<List<Question>> getChallengeQuestions(String challengeId);
 
   /// Sends a challenge to [toNickname] using the sender's finished score.
+  ///
+  /// [questions] is the exact set the sender played, in order; the friend
+  /// gets the same set from [getChallengeQuestions]. The challenge's
+  /// question count is its length.
+  ///
+  /// Throws [ArgumentError] when [questions] is empty, and [Exception] when
+  /// no player has [toNickname] or it is the sender's own nickname.
   Future<Challenge> sendChallenge({
     required String toNickname,
     required String category,
     required Difficulty difficulty,
-    required int questionCount,
+    required List<Question> questions,
     required int senderScore,
   });
 }
