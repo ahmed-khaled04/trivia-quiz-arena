@@ -5,9 +5,9 @@ import 'auth_repository.dart';
 
 /// [AuthRepository] backed by Firebase Authentication.
 ///
-/// Email sign-in and registration use real accounts. Guests are still local
-/// to this device, and the remaining account actions throw until they are
-/// connected to Firebase.
+/// Email sign-in, registration and password reset use real accounts. Guests
+/// are still local to this device, and the remaining account actions throw
+/// until they are connected to Firebase.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository(this._auth);
 
@@ -76,8 +76,14 @@ class FirebaseAuthRepository implements AuthRepository {
       });
 
   @override
-  Future<void> sendPasswordReset(String email) async =>
-      throw Exception('Password reset is not available yet.');
+  Future<void> sendPasswordReset(String email) => _guard(() async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      // Treated as sent, so the page does not reveal which emails exist.
+      if (e.code != 'user-not-found') rethrow;
+    }
+  });
 
   @override
   Future<Player> upgradeGuest(

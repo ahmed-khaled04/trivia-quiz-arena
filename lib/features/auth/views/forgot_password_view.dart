@@ -130,7 +130,7 @@ class _SentConfirmation extends StatelessWidget {
         ),
         SizedBox(height: spacing.lg),
         Text(
-          'We sent a password reset link to',
+          'If an account exists for this email, we sent a reset link to',
           textAlign: TextAlign.center,
           style: context.textTheme.bodyLarge?.copyWith(
             color: colors.onSurfaceVariant,
