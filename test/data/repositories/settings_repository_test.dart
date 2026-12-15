@@ -107,6 +107,22 @@ void main() {
       expect(prefs.writes, 2);
     },
   );
+
+  test('saves, loads and clears the API session token', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repository = SharedPrefsSettingsRepository(prefs);
+    expect(repository.loadApiToken(), isNull);
+
+    await repository.saveApiToken('abc123');
+    expect(repository.loadApiToken(), 'abc123');
+    await prefs.reload();
+    expect(SharedPrefsSettingsRepository(prefs).loadApiToken(), 'abc123');
+
+    await repository.saveApiToken(null);
+    expect(repository.loadApiToken(), isNull);
+    expect(prefs.containsKey('api_session_token'), isFalse);
+  });
 }
 
 class _OnboardingPreferences extends Fake implements SharedPreferences {
