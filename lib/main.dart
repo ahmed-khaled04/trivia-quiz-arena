@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -12,7 +13,6 @@ import 'data/local/database_key.dart';
 import 'data/local/database_lifecycle.dart';
 import 'data/local/pack_dao.dart';
 import 'data/local/question_cache_dao.dart';
-import 'data/mock/mock_auth_repository.dart';
 import 'data/mock/mock_challenge_repository.dart';
 import 'data/mock/mock_data.dart';
 import 'data/mock/mock_leaderboard_repository.dart';
@@ -26,6 +26,7 @@ import 'data/remote/trivia_api.dart';
 import 'data/repositories/api_quiz_repository.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/challenge_repository.dart';
+import 'data/repositories/firebase_auth_repository.dart';
 import 'data/repositories/leaderboard_repository.dart';
 import 'data/repositories/pack_repository.dart';
 import 'data/repositories/player_stats_repository.dart';
@@ -125,7 +126,9 @@ Future<void> main() async {
         // only depend on the interface. MS1 uses mocks; MS2 swaps in the real
         // implementations here without touching any view or view-model.
         Provider<SettingsRepository>.value(value: settingsRepository),
-        Provider<AuthRepository>(create: (_) => MockAuthRepository()),
+        Provider<AuthRepository>(
+          create: (_) => FirebaseAuthRepository(FirebaseAuth.instance),
+        ),
         Provider<QuizRepository>(
           create: (context) => ApiQuizRepository(
             api: context.read<TriviaApi>(),
