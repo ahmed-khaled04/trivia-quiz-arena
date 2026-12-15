@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,10 +40,14 @@ import 'features/game/view_models/game_view_model.dart';
 import 'features/notifications/view_models/notifications_view_model.dart';
 import 'features/settings/view_models/settings_view_model.dart';
 import 'features/settings/view_models/theme_view_model.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
-  // Needed before using plugins (shared_preferences) ahead of runApp.
+  // Needed before using plugins (Firebase, shared_preferences) ahead of runApp.
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Must finish before any Firebase service (sign-in, Firestore) is used.
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   final prefs = await SharedPreferences.getInstance();
   final settingsRepository = SharedPrefsSettingsRepository(prefs);

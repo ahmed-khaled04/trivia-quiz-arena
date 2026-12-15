@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "786201574556",
+    "project_id": "trivia-quiz-arena-asu",
+    "storage_bucket": "trivia-quiz-arena-asu.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:786201574556:android:791b1677e9042437a8c159",
+        "android_client_info": {
+          "package_name": "com.example.quiz_arena"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBu6FArBynn5I22zTBzGlLa0H7zXAT3kvc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
