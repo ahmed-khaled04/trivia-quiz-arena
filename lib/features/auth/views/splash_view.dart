@@ -30,11 +30,14 @@ class _SplashViewState extends State<SplashView>
   late final AnimationController _controller;
   late final Animation<double> _fade;
   late final Animation<double> _scale;
+  late final Future<void> _restoring;
   bool _navigated = false;
 
   @override
   void initState() {
     super.initState();
+    // Runs during the animation, so it rarely adds any waiting.
+    _restoring = context.read<AuthViewModel>().restoreSession();
     _controller = AnimationController(
       vsync: this,
       duration: SplashView.duration,
@@ -52,13 +55,15 @@ class _SplashViewState extends State<SplashView>
     _controller.forward();
   }
 
-  void _onStatus(AnimationStatus status) {
+  Future<void> _onStatus(AnimationStatus status) async {
     if (status != AnimationStatus.completed || _navigated || !mounted) return;
     _navigated = true;
     if (!context.read<SettingsRepository>().hasSeenOnboarding()) {
       context.go(AppRoutes.onboarding);
       return;
     }
+    await _restoring;
+    if (!mounted) return;
     final signedIn = context.read<AuthViewModel>().isSignedIn;
     context.go(signedIn ? AppRoutes.home : AppRoutes.login);
   }

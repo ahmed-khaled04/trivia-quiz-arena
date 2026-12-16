@@ -14,6 +14,7 @@ import 'data/local/database_key.dart';
 import 'data/local/database_lifecycle.dart';
 import 'data/local/match_dao.dart';
 import 'data/local/pack_dao.dart';
+import 'data/local/player_dao.dart';
 import 'data/local/question_cache_dao.dart';
 import 'data/mock/mock_challenge_repository.dart';
 import 'data/mock/mock_data.dart';
@@ -120,6 +121,9 @@ Future<void> main() async {
         Provider<PackDao>(
           create: (context) => PackDao(context.read<AppDatabase>()),
         ),
+        Provider<PlayerDao>(
+          create: (context) => PlayerDao(context.read<AppDatabase>()),
+        ),
         Provider<MatchDao>(
           create: (context) => MatchDao(context.read<AppDatabase>()),
         ),
@@ -134,9 +138,10 @@ Future<void> main() async {
         // implementations here without touching any view or view-model.
         Provider<SettingsRepository>.value(value: settingsRepository),
         Provider<AuthRepository>(
-          create: (_) => FirebaseAuthRepository(
+          create: (context) => FirebaseAuthRepository(
             FirebaseAuth.instance,
             PlayerProfileStore(FirebaseFirestore.instance),
+            context.read<PlayerDao>(),
           ),
         ),
         Provider<QuizRepository>(

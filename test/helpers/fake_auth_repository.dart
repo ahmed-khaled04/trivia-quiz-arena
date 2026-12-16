@@ -41,6 +41,18 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Player? get currentPlayer => _player;
 
+  /// Player that [restoreSession] brings back.
+  Player? savedPlayer;
+
+  @override
+  Future<Player?> restoreSession() async {
+    final gate = _gate;
+    if (gate != null) await gate.future;
+    final e = error;
+    if (e != null) throw e;
+    return _player ??= savedPlayer;
+  }
+
   @override
   Future<Player> signIn(String email, String password) async {
     await _step('signIn');

@@ -46,6 +46,20 @@ class AuthViewModel extends ChangeNotifier {
   /// before running, so views never show a stale error.
   String? get errorMessage => _errorMessage;
 
+  /// Signs the last player back in when the app starts. Does nothing when
+  /// nobody was signed in or it fails; the player can still log in.
+  Future<void> restoreSession() async {
+    if (_currentPlayer != null) return;
+    try {
+      final player = await _repository.restoreSession();
+      if (player == null) return;
+      _currentPlayer = player;
+      notifyListeners();
+    } on Exception {
+      // Stays signed out.
+    }
+  }
+
   Future<bool> signIn(String email, String password) =>
       _run(AuthAction.signIn, () async {
         _currentPlayer = await _repository.signIn(email.trim(), password);
