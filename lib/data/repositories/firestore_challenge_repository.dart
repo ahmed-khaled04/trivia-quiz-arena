@@ -7,16 +7,17 @@ import '../models/difficulty.dart';
 import '../models/player.dart';
 import '../models/question.dart';
 import 'auth_repository.dart';
+import 'challenge_repository.dart';
 
-/// Friend challenges in Firestore: `challenges/{id}` holds `fromUid`,
-/// `toUid`, `fromNickname`, `toNickname`, `category`, `difficulty`,
-/// `questionCount`, the exact `questions`, `senderScore`, `receiverScore`
-/// (null until the receiver plays), `status` and `createdAt`.
+/// [ChallengeRepository] backed by Firestore: `challenges/{id}` holds
+/// `fromUid`, `toUid`, `fromNickname`, `toNickname`, `category`,
+/// `difficulty`, `questionCount`, the exact `questions`, `senderScore`,
+/// `receiverScore` (null until the receiver plays), `status` and
+/// `createdAt`.
 ///
 /// The friend is found by nickname in Jana's `nicknames/{lowercase}`
-/// documents. It becomes the app's challenge repository once it can also
-/// load a challenge's questions.
-class FirestoreChallengeRepository {
+/// documents. The receiver's result is written by the score uploader.
+class FirestoreChallengeRepository implements ChallengeRepository {
   FirestoreChallengeRepository(this._firestore, {required this._auth});
 
   final FirebaseFirestore _firestore;
@@ -33,9 +34,11 @@ class FirestoreChallengeRepository {
   CollectionReference<Map<String, dynamic>> get _challenges =>
       _firestore.collection('challenges');
 
+  @override
   Future<List<Challenge>> getSentChallenges() =>
       _list('fromUid', ChallengeDirection.sent);
 
+  @override
   Future<List<Challenge>> getReceivedChallenges() =>
       _list('toUid', ChallengeDirection.received);
 
@@ -66,6 +69,20 @@ class FirestoreChallengeRepository {
     );
   }
 
+  @override
+  Future<List<Question>> getChallengeQuestions(String challengeId) async {
+    if (challengeId.isEmpty || challengeId.contains('/')) return const [];
+    final data = (await _challenges.doc(challengeId).get().timeout(timeout))
+        .data();
+    final questions = data?['questions'];
+    if (questions is! List) return const [];
+    return List.unmodifiable([
+      for (final question in questions)
+        Question.fromJson(Map<String, dynamic>.from(question as Map)),
+    ]);
+  }
+
+  @override
   Future<Challenge> sendChallenge({
     required String toNickname,
     required String category,

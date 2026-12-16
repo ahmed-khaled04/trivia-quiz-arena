@@ -7,6 +7,8 @@ import 'package:quiz_arena/data/models/player.dart';
 import 'package:quiz_arena/data/models/question.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
 import 'package:quiz_arena/data/repositories/firestore_challenge_repository.dart';
+import 'package:quiz_arena/data/sync/score_uploader.dart';
+import 'package:quiz_arena/data/sync/sync_service.dart';
 
 const _ana = Player(id: 'uid-ana', nickname: 'Ana');
 const _bo = Player(id: 'uid-bo', nickname: 'BoTheBold');
@@ -329,5 +331,61 @@ void main() {
       expect(await offline.getSentChallenges(), isEmpty);
       expect(await offline.getReceivedChallenges(), isEmpty);
     });
+  });
+
+  group('getChallengeQuestions', () {
+    test('returns the exact questions in order', () async {
+      final questions = [_question('q3'), _question('q1'), _question('q2')];
+      final sent = await send(questions: questions);
+      auth.currentPlayer = _bo;
+
+      final loaded = await repository().getChallengeQuestions(sent.id);
+
+      expect(loaded.map((q) => q.id), ['q3', 'q1', 'q2']);
+      expect(loaded.first.text, 'Question q3?');
+      expect(loaded.first.correctAnswer, 'Right q3');
+      expect(loaded.first.incorrectAnswers, ['A q3', 'B q3', 'C q3']);
+      expect(loaded.first.difficulty, Difficulty.hard);
+      expect(loaded.first.options, questions.first.options);
+    });
+
+    test('is empty for an unknown challenge', () async {
+      expect(await repository().getChallengeQuestions('nope'), isEmpty);
+      expect(await repository().getChallengeQuestions(''), isEmpty);
+      expect(await repository().getChallengeQuestions('a/b'), isEmpty);
+    });
+
+    test('throws when Firestore cannot be reached', () {
+      expect(
+        repository(_OfflineFirestore()).getChallengeQuestions('c1'),
+        throwsA(isA<FirebaseException>()),
+      );
+    });
+  });
+
+  test('the score uploader completes a sent challenge once', () async {
+    final sent = await send(senderScore: 400);
+    auth.currentPlayer = _bo;
+    final uploader = FirestoreScoreUploader(
+      firestore,
+      currentUid: () => _bo.id,
+      auth: auth,
+    );
+
+    Future<ScoreUploadResult> play(String matchId, int score) =>
+        uploader.uploadScore(
+          matchId: matchId,
+          playerId: _bo.id,
+          score: score,
+          weekId: '2026-W51',
+          challengeId: sent.id,
+        );
+
+    expect(await play('match-1', 650), ScoreUploadResult.uploaded);
+    expect(await play('match-2', 990), ScoreUploadResult.uploaded);
+
+    final received = (await repository().getReceivedChallenges()).single;
+    expect(received.status, ChallengeStatus.completed);
+    expect(received.receiverScore, 650);
   });
 }
