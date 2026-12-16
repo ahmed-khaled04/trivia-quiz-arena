@@ -142,6 +142,39 @@ void main() {
     expect(find.byType(OnboardingView), findsNothing);
   });
 
+  testWidgets('splash waits for the saved session, then opens Home', (
+    tester,
+  ) async {
+    final settings = await testSettingsRepository();
+    await settings.markOnboardingSeen();
+    final auth = FakeAuthRepository()
+      ..savedPlayer = FakeAuthRepository.player
+      ..hold();
+    await tester.pumpWidget(buildTestApp(settings, authRepository: auth));
+    await tester.pump(SplashView.duration);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SplashView), findsOneWidget);
+
+    auth.release();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeView), findsOneWidget);
+    expect(find.byType(LoginView), findsNothing);
+  });
+
+  testWidgets('splash opens Login when the session cannot be restored', (
+    tester,
+  ) async {
+    final settings = await testSettingsRepository();
+    await settings.markOnboardingSeen();
+    final auth = FakeAuthRepository(error: Exception('broken'));
+    await tester.pumpWidget(buildTestApp(settings, authRepository: auth));
+    await tester.pump(SplashView.duration);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final player in [FakeAuthRepository.player, FakeAuthRepository.guest]) {
     testWidgets('returning ${player.nickname} goes from Splash to Home', (
       tester,

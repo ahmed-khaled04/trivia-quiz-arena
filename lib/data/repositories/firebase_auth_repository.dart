@@ -1,19 +1,26 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../local/player_dao.dart';
 import '../models/player.dart';
 import '../remote/player_profile_store.dart';
 import 'auth_repository.dart';
 
 /// [AuthRepository] backed by Firebase Authentication, with the player's
-/// profile (nickname, avatar and stats) in Firestore.
+/// profile (nickname, avatar and stats) in Firestore and a copy of it in
+/// SQLite for when there is no connection.
 ///
 /// Players sign in with an email account or anonymously as a guest; both get
 /// a Firebase uid, and a guest keeps theirs when upgrading to an account.
 class FirebaseAuthRepository implements AuthRepository {
-  FirebaseAuthRepository(this._auth, this._profiles);
+  FirebaseAuthRepository(this._auth, this._profiles, this._playerDao);
 
   final FirebaseAuth _auth;
   final PlayerProfileStore _profiles;
+  final PlayerDao _playerDao;
+
+  /// How long the app waits for Firestore at startup before it uses the copy
+  /// saved on the device.
+  static const _restoreTimeout = Duration(seconds: 4);
 
   Player? _player;
 
@@ -21,12 +28,24 @@ class FirebaseAuthRepository implements AuthRepository {
   Player? get currentPlayer => _player;
 
   @override
+  Future<Player?> restoreSession() async {
+    final user = await _auth.authStateChanges().first;
+    if (user == null) return null;
+    try {
+      return await _remember(await _loadProfile(user).timeout(_restoreTimeout));
+    } on Exception {
+      // Offline or too slow: Firebase still knows who is signed in.
+      return _player = await _findSaved(user.uid) ?? _playerFrom(user);
+    }
+  }
+
+  @override
   Future<Player> signIn(String email, String password) => _guard(() async {
     final credential = await _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
     );
-    return _player = await _loadProfile(credential.user!);
+    return _remember(await _loadProfile(credential.user!));
   });
 
   @override
@@ -42,7 +61,7 @@ class FirebaseAuthRepository implements AuthRepository {
           // [user] still holds the old display name, so set it here.
           final player = _playerFrom(user).copyWith(nickname: nickname.trim());
           await _profiles.create(player);
-          return _player = player;
+          return await _remember(player);
         } on Exception {
           // Do not leave a half-made account behind: the player could not
           // register again with the same email.
@@ -59,7 +78,7 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<Player> signInAsGuest() => _guard(() async {
     // Returns the same guest if one is already signed in on this device.
     final credential = await _auth.signInAnonymously();
-    return _player = await _loadProfile(credential.user!);
+    return _remember(await _loadProfile(credential.user!));
   });
 
   @override
@@ -78,7 +97,7 @@ class FirebaseAuthRepository implements AuthRepository {
           avatarId: avatarId,
         );
         await _profiles.updateDetails(updated);
-        return _player = updated;
+        return _remember(updated);
       });
 
   @override
@@ -130,7 +149,7 @@ class FirebaseAuthRepository implements AuthRepository {
           // The account exists by now, so this is not a failed upgrade. The
           // next sign-in repairs the profile (see [_loadProfile]).
         }
-        return _player = upgraded;
+        return _remember(upgraded);
       });
 
   @override
@@ -157,6 +176,25 @@ class FirebaseAuthRepository implements AuthRepository {
     }
     await user.updatePassword(newPassword);
   });
+
+  /// Makes [player] the signed-in player and saves a copy on the device.
+  Future<Player> _remember(Player player) async {
+    _player = player;
+    try {
+      await _playerDao.save(player);
+    } catch (_) {
+      // Only the offline copy is missing, so signing in still succeeds.
+    }
+    return player;
+  }
+
+  Future<Player?> _findSaved(String uid) async {
+    try {
+      return await _playerDao.find(uid);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<Player> _loadProfile(User user) async {
     final player = _playerFrom(user);

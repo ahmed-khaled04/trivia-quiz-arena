@@ -15,6 +15,10 @@ class MockAuthRepository implements AuthRepository {
   @override
   Player? get currentPlayer => _player;
 
+  /// The mock forgets its player when the app closes.
+  @override
+  Future<Player?> restoreSession() async => _player;
+
   @override
   Future<Player> signIn(String email, String password) async {
     await simulateNetworkDelay();

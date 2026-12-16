@@ -5,6 +5,10 @@ abstract interface class AuthRepository {
   /// The signed-in player, or null when signed out.
   Player? get currentPlayer;
 
+  /// Brings back the player who was signed in when the app was last closed,
+  /// also without a connection. Returns null when nobody was.
+  Future<Player?> restoreSession();
+
   /// Signs in with email and password. Throws [Exception] on bad credentials.
   Future<Player> signIn(String email, String password);
 
