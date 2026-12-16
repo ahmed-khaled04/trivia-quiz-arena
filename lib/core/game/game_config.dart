@@ -14,6 +14,7 @@ class GameConfig {
     this.rules = const ScoringRules(),
     this.showCorrectAnswer = true,
     this.vibrateOnAnswer = true,
+    this.challengeId,
   });
 
   /// How the game is played.
@@ -42,6 +43,9 @@ class GameConfig {
 
   /// Short vibration when an answer is picked.
   final bool vibrateOnAnswer;
+
+  /// The friend challenge this game answers; null for any other game.
+  final String? challengeId;
 
   /// Time to answer each question, from [rules].
   int get secondsPerQuestion => rules.questionDuration.inSeconds;

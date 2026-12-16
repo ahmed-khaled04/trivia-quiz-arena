@@ -538,6 +538,26 @@ void main() {
       expect(m.answers[3].skipped, isTrue);
       expect(m.playerScores, isEmpty);
       expect(m.correctCount, 3);
+      expect(m.challengeId, isNull);
+    });
+
+    test('toMatchResult keeps the challenge id of a challenge game', () {
+      final e = started(
+        const GameConfig(
+          mode: GameMode.challenge,
+          categoryName: 'Test',
+          difficulty: Difficulty.easy,
+          questionCount: 5,
+          challengeId: 'c7',
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        right(e);
+        e.next();
+      }
+      final m = e.toMatchResult(id: 'm1', playedAt: DateTime(2026));
+      expect(m.mode, GameMode.challenge);
+      expect(m.challengeId, 'c7');
     });
   });
 

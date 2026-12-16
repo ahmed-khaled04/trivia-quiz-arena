@@ -318,6 +318,7 @@ class GameEngine {
       playerScores: config.mode == GameMode.passAndPlay
           ? [for (final r in all) PlayerScore(name: r.name, score: r.score)]
           : const [],
+      challengeId: config.challengeId,
     );
   }
 
