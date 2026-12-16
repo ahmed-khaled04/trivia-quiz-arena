@@ -7,6 +7,7 @@ import 'package:quiz_arena/core/theme/app_theme.dart';
 import 'package:quiz_arena/core/widgets/voice_command_button.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
+import 'package:quiz_arena/data/remote/api_exception.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
 import 'package:quiz_arena/data/repositories/settings_repository.dart';
@@ -122,6 +123,20 @@ void main() {
     quiz.fail = false;
     await _tap(tester, find.text('Try again'));
     expect(find.text('Geography'), findsOneWidget);
+  });
+
+  testWidgets('a category load error shows the reason from the API', (
+    tester,
+  ) async {
+    final quiz = FakeQuizRepository(fail: true)
+      ..error = const RateLimitException();
+    await tester.pumpWidget(
+      _app(GameMode.solo, FakeGameViewModel(), quiz: quiz),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(const RateLimitException().message), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 
   testWidgets('solo Start keeps the chosen config after the voice sheet', (

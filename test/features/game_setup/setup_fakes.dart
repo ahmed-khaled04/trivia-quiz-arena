@@ -43,12 +43,15 @@ class FakeQuizRepository implements QuizRepository {
   FakeQuizRepository({this.fail = false});
 
   bool fail;
+
+  /// Thrown while [fail] is set.
+  Exception error = Exception('offline');
   int categoryCalls = 0;
 
   @override
   Future<List<Category>> getCategories() async {
     categoryCalls++;
-    if (fail) throw Exception('offline');
+    if (fail) throw error;
     return testCategories;
   }
 

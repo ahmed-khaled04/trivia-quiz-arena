@@ -9,6 +9,7 @@ import '../../../data/models/game_mode.dart';
 import '../../../data/models/gameplay_prefs.dart';
 import '../../../data/models/question.dart';
 import '../../../data/models/question_pack.dart';
+import '../../../data/remote/api_exception.dart';
 import '../../../data/repositories/pack_repository.dart';
 import '../../../data/repositories/quiz_repository.dart';
 
@@ -166,6 +167,8 @@ class GameSetupViewModel extends ChangeNotifier {
           if (c.id == selectedId) _selectedCategory = c;
         }
       }
+    } on ApiException catch (e) {
+      _loadError = e.message;
     } catch (_) {
       _loadError = usesPacks
           ? "Couldn't load your packs. Please try again."

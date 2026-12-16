@@ -6,6 +6,7 @@ import 'package:quiz_arena/core/game/game_config.dart';
 import 'package:quiz_arena/core/game/game_engine.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
+import 'package:quiz_arena/data/remote/api_exception.dart';
 import 'package:quiz_arena/features/game/view_models/game_view_model.dart';
 
 import 'game_test_helpers.dart';
@@ -123,6 +124,15 @@ void main() {
         expect(vm.errorMessage, isNotNull);
         expect(async.periodicTimerCount, 0);
       }, quiz: FakeQuizRepository(error: Exception('offline')));
+    });
+
+    test('startGame gives the reason when the API fails', () {
+      runFake((async, vm, quiz, _) {
+        vm.startGame(soloConfig());
+        async.flushMicrotasks();
+
+        expect(vm.errorMessage, const NoConnectionException().message);
+      }, quiz: FakeQuizRepository(error: const NoConnectionException()));
     });
 
     test('startGame reports an empty question list', () {
