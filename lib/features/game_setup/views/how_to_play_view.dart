@@ -117,9 +117,10 @@ class HowToPlayView extends StatelessWidget {
                   icon: Icons.person_add_alt_1_outlined,
                   title: 'Friend challenges',
                   details: [
-                    'Enter a valid friend nickname to start a local round '
-                        'using the solo rules. Sending challenges to friends '
-                        'is planned for a later milestone.',
+                    "Enter your friend's nickname and play a round using the "
+                        'solo rules, with the default timer.',
+                    'On the results, send the same questions and your score '
+                        'to your friend. Only their first attempt counts.',
                   ],
                 ),
                 _RuleSection(
