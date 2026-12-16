@@ -1,15 +1,18 @@
 import '../local/pack_dao.dart';
 import '../models/question_pack.dart';
+import '../remote/shared_pack_store.dart';
 import 'auth_repository.dart';
 import 'pack_repository.dart';
 
 /// [PackRepository] that keeps the player's packs in SQLite, so they work
-/// offline. Each pack belongs to the signed-in player.
+/// offline. Each pack belongs to the signed-in player. Shared packs live in
+/// Firestore.
 class SqlitePackRepository implements PackRepository {
-  SqlitePackRepository(this._packDao, this._authRepository);
+  SqlitePackRepository(this._packDao, this._authRepository, this._sharedStore);
 
   final PackDao _packDao;
   final AuthRepository _authRepository;
+  final SharedPackStore _sharedStore;
 
   /// The signed-in player's id. Packs cannot be saved while signed out.
   String get _ownerId {
@@ -45,12 +48,16 @@ class SqlitePackRepository implements PackRepository {
   @override
   Future<void> deletePack(String id) => _packDao.deletePack(id);
 
+  /// Uploads the pack first, so it is only marked shared once other players
+  /// can see it.
   @override
   Future<QuestionPack> sharePack(String id) async {
+    final ownerId = _ownerId;
     final pack = await _packDao.getPack(id);
     if (pack == null) throw Exception('Pack not found.');
+    await _sharedStore.share(pack, authorUid: ownerId);
     final shared = pack.copyWith(isShared: true);
-    await _packDao.savePack(shared, ownerId: _ownerId);
+    await _packDao.savePack(shared, ownerId: ownerId);
     return shared;
   }
 }

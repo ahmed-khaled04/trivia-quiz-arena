@@ -146,14 +146,31 @@ service cloud.firestore {
         && data.bestScore is int;
     }
 
-    // TODO(M3): review and add the rules for shared_packs/{packId}. It is
-    // blocked until then, so sharing a pack gives "permission-denied".
-    // Planned fields: title, description, authorUid, authorName, questions,
-    // updatedAt.
-    // - Signed-in players can read shared packs.
-    // - Only the author (authorUid) can create, change or delete a pack, and
-    //   authorUid never changes.
-    // - Check the fields and their types, like validProfile above.
+    // Shared question packs: signed-in players can read them, and only the
+    // author creates, changes or deletes their own pack. The author never
+    // changes.
+    match /shared_packs/{packId} {
+      allow read: if request.auth != null;
+      allow create: if isOwner(request.resource.data.authorUid)
+        && validSharedPack(request.resource.data);
+      allow update: if isOwner(resource.data.authorUid)
+        && request.resource.data.authorUid == resource.data.authorUid
+        && validSharedPack(request.resource.data);
+      allow delete: if isOwner(resource.data.authorUid);
+    }
+
+    // The questions are checked by the app; here only their number.
+    function validSharedPack(data) {
+      return data.keys().hasOnly(['title', 'description', 'authorUid',
+          'authorName', 'questions', 'updatedAt'])
+        && data.title is string
+        && data.title.size() >= 1 && data.title.size() <= 40
+        && data.description is string && data.description.size() <= 120
+        && data.authorName is string && data.authorName.size() <= 30
+        && data.questions is list
+        && data.questions.size() >= 1 && data.questions.size() <= 100
+        && data.updatedAt == request.time;
+    }
 
     // TODO(M4): review and add the rules for challenges/{id}. It is blocked
     // until then, so uploading the score of a challenge match fails and stays

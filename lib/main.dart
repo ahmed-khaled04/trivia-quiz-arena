@@ -24,6 +24,7 @@ import 'data/remote/interceptors/retry_interceptor.dart';
 import 'data/remote/interceptors/token_interceptor.dart';
 import 'data/remote/player_profile_store.dart';
 import 'data/remote/rate_limiter.dart';
+import 'data/remote/shared_pack_store.dart';
 import 'data/remote/trivia_api.dart';
 import 'data/repositories/api_quiz_repository.dart';
 import 'data/repositories/auth_repository.dart';
@@ -163,6 +164,7 @@ Future<void> main() async {
           create: (context) => SqlitePackRepository(
             context.read<PackDao>(),
             context.read<AuthRepository>(),
+            SharedPackStore(FirebaseFirestore.instance),
           ),
         ),
 
