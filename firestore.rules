@@ -172,15 +172,54 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // TODO(M4): review and add the rules for challenges/{id}. It is blocked
-    // until then, so uploading the score of a challenge match fails and stays
-    // in the queue.
-    // Planned fields: fromUid, toUid, nicknames, category, difficulty,
-    // questions, senderScore, receiverScore, status.
-    // - Only the two players (fromUid, toUid) can read a challenge.
-    // - Only the sender creates it, as "pending" and without receiverScore.
-    // - Only the receiver sets receiverScore and status, and only once.
-    // - The score uploader also reads challenges that may not exist.
+    // Friend challenges with the exact question set. Only the two players
+    // can read one. The sender creates it as "pending" with no receiver
+    // score; the receiver's first result completes it, once, and nothing
+    // else ever changes. Never deleted.
+    match /challenges/{id} {
+      // The score uploader also reads challenges that may not exist.
+      allow get: if request.auth != null
+        && (resource == null || isPlayerOf(resource.data));
+      allow list: if request.auth != null && isPlayerOf(resource.data);
+      allow create: if request.auth != null
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid != request.auth.uid
+        && validChallenge(request.resource.data)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.receiverScore == null
+        && request.resource.data.createdAt == request.time;
+      allow update: if request.auth != null
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == 'pending'
+        && resource.data.receiverScore == null
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['receiverScore', 'status'])
+        && request.resource.data.status == 'completed'
+        && request.resource.data.receiverScore is int
+        && request.resource.data.receiverScore >= 0;
+    }
+
+    function isPlayerOf(challenge) {
+      return request.auth.uid == challenge.fromUid
+        || request.auth.uid == challenge.toUid;
+    }
+
+    // The questions are checked by the app; here only their number.
+    function validChallenge(data) {
+      return data.keys().hasOnly(['fromUid', 'toUid', 'fromNickname',
+          'toNickname', 'category', 'difficulty', 'questionCount',
+          'questions', 'senderScore', 'receiverScore', 'status',
+          'createdAt'])
+        && data.toUid is string
+        && data.fromNickname is string && data.fromNickname.size() <= 30
+        && data.toNickname is string && data.toNickname.size() <= 30
+        && data.category is string && data.category.size() <= 100
+        && data.difficulty in ['easy', 'medium', 'hard']
+        && data.questions is list
+        && data.questions.size() >= 1 && data.questions.size() <= 50
+        && data.questionCount == data.questions.size()
+        && data.senderScore is int && data.senderScore >= 0;
+    }
 
     // Every other collection is blocked until it gets its own rule.
   }
