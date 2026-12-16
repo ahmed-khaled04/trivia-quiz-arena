@@ -93,21 +93,32 @@ class PacksViewModel extends ChangeNotifier {
     }
   }
 
-  /// Copies a shared pack into the player's own packs so it can be played
-  /// offline. Returns true when it worked.
+  /// Copies a shared pack into the player's own packs (saved on the phone
+  /// under their id), so it can be played offline. Returns true when it
+  /// worked.
+  ///
+  /// The copy's id comes from the shared pack's id, so downloading the same
+  /// pack again replaces the old copy with the newest version instead of
+  /// adding a second one.
   Future<bool> downloadPack(QuestionPack pack) async {
     try {
-      // An empty id makes the repository save it as a new pack.
       final copy = await _packRepository.savePack(
-        pack.copyWith(id: '', isShared: false),
+        pack.copyWith(id: downloadedPackId(pack.id), isShared: false),
       );
-      _myPacks = [copy, ..._myPacks];
+      _myPacks = [
+        copy,
+        for (final myPack in _myPacks)
+          if (myPack.id != copy.id) myPack,
+      ];
       _notify();
       return true;
     } catch (_) {
       return false;
     }
   }
+
+  /// Id of the downloaded copy of the shared pack [sharedId].
+  static String downloadedPackId(String sharedId) => 'downloaded_$sharedId';
 
   void _notify() {
     if (!_disposed) notifyListeners();
