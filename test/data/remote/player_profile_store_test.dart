@@ -118,6 +118,17 @@ void main() {
     expect(await ownerOf('ana'), 'bob');
   });
 
+  test('a new profile gets a free nickname when its own is taken', () async {
+    await store.create(const Player(id: 'bob', nickname: 'Ana'));
+
+    final player = await store.loadOrCreate(_ana);
+
+    expect(player.nickname, 'Player_ana');
+    expect(await ownerOf('player_ana'), 'ana');
+    expect(await ownerOf('ana'), 'bob');
+    expect((await profileOf('ana'))?['nickname'], 'Player_ana');
+  });
+
   test('guests get a profile but do not claim "Guest"', () async {
     await store.loadOrCreate(_guest);
 

@@ -2,22 +2,100 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Profiles: signed-in players can read them, only the owner can write.
+    // Profiles: signed-in players can read them, only the owner can write, and
+    // only valid data. They are never deleted.
     match /players/{uid} {
       allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow create: if isOwner(uid)
+        && validProfile(request.resource.data)
+        && hasNoStats(request.resource.data)
+        && mayUseNickname(uid, request.resource.data);
+      allow update: if isOwner(uid)
+        && validProfile(request.resource.data)
+        && totalsDoNotDrop(resource.data, request.resource.data)
+        // An account never becomes a guest again.
+        && (resource.data.isGuest || !request.resource.data.isGuest)
+        && (mayUseNickname(uid, request.resource.data)
+          || keepsNickname(resource.data, request.resource.data));
     }
 
     // Claimed nicknames, stored in lowercase as { uid: owner }. Players can
-    // only claim a free one for themselves and release their own.
+    // only claim a free one for themselves, and release their own once their
+    // profile does not use it any more.
     match /nicknames/{nickname} {
       allow get: if request.auth != null;
       allow create: if request.auth != null
-        && nickname == nickname.lower()
+        && nickname.matches('^[a-z0-9_]{3,15}$')
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid;
-      allow delete: if request.auth != null
-        && resource.data.uid == request.auth.uid;
+      allow delete: if isOwner(resource.data.uid)
+        && (!existsAfter(player(request.auth.uid))
+          || getAfter(player(request.auth.uid)).data.nickname.lower()
+            != nickname);
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function player(uid) {
+      return /databases/$(database)/documents/players/$(uid);
+    }
+
+    // The email is not an allowed field: every player can read profiles.
+    function validProfile(data) {
+      return data.keys().hasAll(['nickname', 'isGuest'])
+        && data.keys().hasOnly(['nickname', 'avatarId', 'isGuest',
+          'totalScore', 'gamesPlayed', 'correctAnswers', 'totalAnswers',
+          'currentStreakDays', 'bestStreakDays'])
+        && data.nickname is string
+        && data.nickname.matches('^[A-Za-z0-9_]{3,15}$')
+        && data.isGuest is bool
+        && (data.get('avatarId', null) == null
+          || (data.avatarId is string && data.avatarId.size() <= 30))
+        && validStat(data, 'totalScore')
+        && validStat(data, 'gamesPlayed')
+        && validStat(data, 'correctAnswers')
+        && validStat(data, 'totalAnswers')
+        && validStat(data, 'currentStreakDays')
+        && validStat(data, 'bestStreakDays')
+        && data.get('correctAnswers', 0) <= data.get('totalAnswers', 0);
+    }
+
+    function validStat(data, field) {
+      return data.get(field, 0) is int && data.get(field, 0) >= 0;
+    }
+
+    function hasNoStats(data) {
+      return data.get('totalScore', 0) == 0
+        && data.get('gamesPlayed', 0) == 0
+        && data.get('totalAnswers', 0) == 0
+        && data.get('currentStreakDays', 0) == 0
+        && data.get('bestStreakDays', 0) == 0;
+    }
+
+    // Only the current streak may go down.
+    function totalsDoNotDrop(before, after) {
+      return after.get('totalScore', 0) >= before.get('totalScore', 0)
+        && after.get('gamesPlayed', 0) >= before.get('gamesPlayed', 0)
+        && after.get('correctAnswers', 0) >= before.get('correctAnswers', 0)
+        && after.get('totalAnswers', 0) >= before.get('totalAnswers', 0)
+        && after.get('bestStreakDays', 0) >= before.get('bestStreakDays', 0);
+    }
+
+    // Guests are all called "Guest". Accounts need a nickname they claimed,
+    // before or in the same transaction.
+    function mayUseNickname(uid, data) {
+      let claim = /databases/$(database)/documents/nicknames/$(data.nickname.lower());
+      return data.isGuest
+        ? data.nickname == 'Guest'
+        : existsAfter(claim) && getAfter(claim).data.uid == uid;
+    }
+
+    // Accounts older than the unique nicknames may keep a shared one.
+    function keepsNickname(before, after) {
+      return !before.isGuest
+        && after.nickname.lower() == before.nickname.lower();
     }
 
     // Proof that a match was counted on the leaderboards. The id is
@@ -67,6 +145,25 @@ service cloud.firestore {
         && data.nickname is string
         && data.bestScore is int;
     }
+
+    // TODO(M3): review and add the rules for shared_packs/{packId}. It is
+    // blocked until then, so sharing a pack gives "permission-denied".
+    // Planned fields: title, description, authorUid, authorName, questions,
+    // updatedAt.
+    // - Signed-in players can read shared packs.
+    // - Only the author (authorUid) can create, change or delete a pack, and
+    //   authorUid never changes.
+    // - Check the fields and their types, like validProfile above.
+
+    // TODO(M4): review and add the rules for challenges/{id}. It is blocked
+    // until then, so uploading the score of a challenge match fails and stays
+    // in the queue.
+    // Planned fields: fromUid, toUid, nicknames, category, difficulty,
+    // questions, senderScore, receiverScore, status.
+    // - Only the two players (fromUid, toUid) can read a challenge.
+    // - Only the sender creates it, as "pending" and without receiverScore.
+    // - Only the receiver sets receiverScore and status, and only once.
+    // - The score uploader also reads challenges that may not exist.
 
     // Every other collection is blocked until it gets its own rule.
   }
