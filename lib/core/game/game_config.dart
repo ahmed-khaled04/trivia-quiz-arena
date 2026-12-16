@@ -15,6 +15,7 @@ class GameConfig {
     this.showCorrectAnswer = true,
     this.vibrateOnAnswer = true,
     this.challengeId,
+    this.friendNickname,
   });
 
   /// How the game is played.
@@ -46,6 +47,10 @@ class GameConfig {
 
   /// The friend challenge this game answers; null for any other game.
   final String? challengeId;
+
+  /// The friend to send this game's questions to when it ends; set only for
+  /// a new challenge started from Game Setup.
+  final String? friendNickname;
 
   /// Time to answer each question, from [rules].
   int get secondsPerQuestion => rules.questionDuration.inSeconds;
