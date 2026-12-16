@@ -45,7 +45,8 @@ class ChallengeDetailsViewModel extends ChangeNotifier {
   /// Settings for playing this challenge: its category, difficulty and
   /// question count. The timer is the default one, not the player's own
   /// choice, so both players get the same time per question; the other
-  /// preferences only affect how the game feels, so they are kept.
+  /// preferences only affect how the game feels, so they are kept. The
+  /// challenge id goes with the score, so only the first attempt counts.
   GameConfig get gameConfig => GameConfig(
     mode: GameMode.challenge,
     categoryName: challenge.category,
@@ -53,6 +54,7 @@ class ChallengeDetailsViewModel extends ChangeNotifier {
     questionCount: challenge.questionCount,
     showCorrectAnswer: _gameplayPrefs.showCorrectAnswer,
     vibrateOnAnswer: _gameplayPrefs.vibrateOnAnswer,
+    challengeId: challenge.id,
   );
 
   /// Fetches the challenge's questions. Returns null, with [errorMessage]
