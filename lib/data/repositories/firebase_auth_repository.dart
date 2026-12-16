@@ -40,10 +40,10 @@ class FirebaseAuthRepository implements AuthRepository {
         try {
           await user.updateDisplayName(nickname.trim());
           // [user] still holds the old display name, so set it here.
-          return _player = await _profiles.loadOrCreate(
-            _playerFrom(user).copyWith(nickname: nickname.trim()),
-          );
-        } on FirebaseException {
+          final player = _playerFrom(user).copyWith(nickname: nickname.trim());
+          await _profiles.create(player);
+          return _player = player;
+        } on Exception {
           // Do not leave a half-made account behind: the player could not
           // register again with the same email.
           try {
@@ -99,13 +99,26 @@ class FirebaseAuthRepository implements AuthRepository {
         if (player == null || !player.isGuest || user == null) {
           throw Exception('Only guests can create an account here.');
         }
-        // Nickname first: if either step fails the player is still a guest
-        // and can try again.
-        await user.updateDisplayName(nickname.trim());
-        // Adds the email to the guest's own user, so the uid stays the same.
-        await user.linkWithCredential(
-          EmailAuthProvider.credential(email: email.trim(), password: password),
-        );
+        // Nickname first: if any step fails the player is still a guest and
+        // can try again.
+        await _profiles.reserveNickname(user.uid, nickname);
+        try {
+          await user.updateDisplayName(nickname.trim());
+          // Adds the email to the guest's own user, so the uid stays the same.
+          await user.linkWithCredential(
+            EmailAuthProvider.credential(
+              email: email.trim(),
+              password: password,
+            ),
+          );
+        } on FirebaseAuthException {
+          try {
+            await _profiles.releaseNickname(user.uid, nickname);
+          } on FirebaseException {
+            // Still theirs, so trying again with the same nickname works.
+          }
+          rethrow;
+        }
         final upgraded = player.copyWith(
           nickname: nickname.trim(),
           email: email.trim(),
