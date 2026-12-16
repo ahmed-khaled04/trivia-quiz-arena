@@ -38,21 +38,26 @@ class PlayerProfileStore {
   /// profile when there is none.
   ///
   /// Also claims the nickname of accounts that do not have theirs yet. If
-  /// someone else owns it the player keeps it, so they can still sign in.
+  /// someone else owns it the player can still sign in: a saved profile keeps
+  /// it, and a new one gets a free nickname made from the uid.
   Future<Player> loadOrCreate(Player player) => _firestore.runTransaction((
     transaction,
   ) async {
     // Firestore needs every read to come before the first write.
     final doc = _doc(player.id);
     final data = (await transaction.get(doc)).data();
-    final profile = data == null
+    var profile = data == null
         ? player
         : Player.fromJson({...data, 'id': player.id, 'email': player.email});
     if (!profile.isGuest) {
-      final claim = _claim(profile.nickname);
-      if (await _ownerOf(transaction, claim) == null) {
-        transaction.set(claim, {'uid': profile.id});
+      var claim = _claim(profile.nickname);
+      var owner = await _ownerOf(transaction, claim);
+      if (data == null && owner != null && owner != player.id) {
+        profile = profile.copyWith(nickname: _freeNickname(player.id));
+        claim = _claim(profile.nickname);
+        owner = await _ownerOf(transaction, claim);
       }
+      if (owner == null) transaction.set(claim, {'uid': profile.id});
     }
     if (data == null) transaction.set(doc, _toDocument(profile));
     return profile;
@@ -107,6 +112,9 @@ class PlayerProfileStore {
           transaction.delete(claim);
         }
       }, timeout: _timeout);
+
+  static String _freeNickname(String uid) =>
+      'Player_${uid.substring(0, uid.length < 6 ? uid.length : 6)}';
 
   static Future<String?> _ownerOf(
     Transaction transaction,
