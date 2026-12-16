@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quiz_arena/core/game/game_config.dart';
+import 'package:quiz_arena/core/game/scoring_rules.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
 import 'package:quiz_arena/data/models/gameplay_prefs.dart';
@@ -232,6 +233,46 @@ void main() {
       expect(vm.friendNicknameError, isNull);
       expect(vm.validationError, isNull);
     });
+
+    test('the config keeps the trimmed friend nickname to send to', () {
+      final vm = _vm(GameMode.challenge);
+      addTearDown(vm.dispose);
+      vm.setFriendNickname('  WiseOwl ');
+
+      final config = vm.buildConfig(const []);
+
+      expect(config.friendNickname, 'WiseOwl');
+      expect(config.challengeId, isNull);
+    });
+
+    test('uses the default timer, the same one the friend gets', () {
+      final vm = GameSetupViewModel(
+        mode: GameMode.challenge,
+        quizRepository: FakeQuizRepository(),
+        packRepository: FakePackRepository(),
+        gameplayPrefs: const GameplayPrefs(
+          secondsPerQuestion: 10,
+          showCorrectAnswer: false,
+        ),
+      );
+      addTearDown(vm.dispose);
+
+      final config = vm.buildConfig(const []);
+
+      expect(
+        config.rules.questionDuration,
+        const ScoringRules().questionDuration,
+      );
+      expect(config.showCorrectAnswer, isFalse);
+    });
+
+    test('other modes have no friend nickname', () {
+      final vm = _vm(GameMode.solo);
+      addTearDown(vm.dispose);
+      vm.setFriendNickname('WiseOwl');
+
+      expect(vm.buildConfig(const []).friendNickname, isNull);
+    });
   });
 
   group('buildConfig', () {
@@ -341,6 +382,21 @@ void _initialConfigTests() {
       await vm.load();
 
       expect(vm.selectedCategory, isNull);
+    });
+
+    test('restores the challenged friend', () {
+      final initial = GameConfig(
+        mode: GameMode.challenge,
+        categoryName: 'Any category',
+        difficulty: Difficulty.easy,
+        questionCount: 10,
+        friendNickname: 'WiseOwl',
+      );
+
+      final vm = build(GameMode.challenge, initial);
+
+      expect(vm.friendNickname, 'WiseOwl');
+      expect(vm.validationError, isNull);
     });
 
     test('restores pass-and-play player names', () {

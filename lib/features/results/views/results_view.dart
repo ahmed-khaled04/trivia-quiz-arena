@@ -7,13 +7,17 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/theme/theme_context.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/voice_command_button.dart';
+import '../../../data/models/game_mode.dart';
+import '../../../data/repositories/challenge_repository.dart';
 import '../../game/view_models/game_view_model.dart';
 import '../view_models/results_view_model.dart';
+import '../view_models/send_challenge_view_model.dart';
 import '../widgets/answer_review_sliver.dart';
 import '../widgets/no_results_view.dart';
 import '../widgets/player_review_chips.dart';
 import '../widgets/results_actions.dart';
 import '../widgets/results_summary_card.dart';
+import '../widgets/send_challenge_card.dart';
 import '../widgets/standings_card.dart';
 
 /// Results and answer review of the finished game: final score and stats,
@@ -24,6 +28,9 @@ import '../widgets/standings_card.dart';
 /// and the screen still shows the results while it animates out after
 /// "Home" / "Play again" have cleared the game. Without a finished game a
 /// friendly empty state is shown instead.
+///
+/// After a new friend challenge (started from Game Setup) a card sends the
+/// played questions and score to the friend.
 class ResultsView extends StatefulWidget {
   const ResultsView({super.key});
 
@@ -34,6 +41,7 @@ class ResultsView extends StatefulWidget {
 class _ResultsViewState extends State<ResultsView> {
   late final GameViewModel _game = context.read<GameViewModel>();
   late final ResultsViewModel? _results = _createResults();
+  late final SendChallengeViewModel? _sendChallenge;
 
   ResultsViewModel? _createResults() {
     final config = _game.config;
@@ -41,9 +49,27 @@ class _ResultsViewState extends State<ResultsView> {
     return ResultsViewModel(results: _game.results, config: config);
   }
 
+  /// Only for a new challenge; other games never need the repository.
+  SendChallengeViewModel? _createSendChallenge() {
+    final results = _results;
+    final player = results?.players.firstOrNull;
+    if (results == null || player == null) return null;
+    final config = results.config;
+    if (config.mode != GameMode.challenge || config.challengeId != null) {
+      return null;
+    }
+    return SendChallengeViewModel.forGame(
+      challengeRepository: context.read<ChallengeRepository>(),
+      config: config,
+      questions: [for (final a in player.answers) a.question],
+      score: player.score,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _sendChallenge = _createSendChallenge();
     _game.addListener(_showError);
     // A save that failed before this screen opened.
     WidgetsBinding.instance.addPostFrameCallback((_) => _showError());
@@ -53,6 +79,7 @@ class _ResultsViewState extends State<ResultsView> {
   void dispose() {
     _game.removeListener(_showError);
     _results?.dispose();
+    _sendChallenge?.dispose();
     super.dispose();
   }
 
@@ -98,6 +125,7 @@ class _ResultsViewState extends State<ResultsView> {
   @override
   Widget build(BuildContext context) {
     final results = _results;
+    final sendChallenge = _sendChallenge;
     // Two panes on tablets and in landscape; a short landscape phone that
     // is narrower than the breakpoint keeps the single column.
     final wide = MediaQuery.sizeOf(context).width >= Responsive.wideBreakpoint;
@@ -127,7 +155,16 @@ class _ResultsViewState extends State<ResultsView> {
               ? NoResultsView(onHome: () => context.go(AppRoutes.home))
               : ChangeNotifierProvider.value(
                   value: results,
-                  child: _ResultsBody(wide: wide, actions: actions),
+                  child: _ResultsBody(
+                    wide: wide,
+                    actions: actions,
+                    sendChallenge: sendChallenge == null
+                        ? null
+                        : ChangeNotifierProvider.value(
+                            value: sendChallenge,
+                            child: const SendChallengeCard(),
+                          ),
+                  ),
                 ),
         ),
         // Phone: sticky actions. As the Scaffold's bottom bar (not part of
@@ -155,7 +192,11 @@ class _ResultsViewState extends State<ResultsView> {
 /// the actions sit in the Scaffold's bottom bar. Wide: summary, standings
 /// and [actions] on the left; the answers scroll independently on the right.
 class _ResultsBody extends StatelessWidget {
-  const _ResultsBody({required this.wide, required this.actions});
+  const _ResultsBody({
+    required this.wide,
+    required this.actions,
+    this.sendChallenge,
+  });
 
   /// Two-pane layout (decided by ResultsView, which also places the
   /// phone's action bar).
@@ -163,6 +204,9 @@ class _ResultsBody extends StatelessWidget {
 
   /// The Home / Play again buttons, shown in the left pane when [wide].
   final Widget actions;
+
+  /// The "Send challenge" card after a new friend challenge; null otherwise.
+  final Widget? sendChallenge;
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +260,7 @@ class _ResultsBody extends StatelessWidget {
               children: [
                 const ResultsSummaryCard(),
                 if (hasStandings) ...[gap, const StandingsCard()],
+                if (sendChallenge case final card?) ...[gap, card],
               ],
             ),
           ),
@@ -235,6 +280,7 @@ class _ResultsBody extends StatelessWidget {
                 children: [
                   const ResultsSummaryCard(),
                   if (hasStandings) ...[gap, const StandingsCard()],
+                  if (sendChallenge case final card?) ...[gap, card],
                   gap,
                   actions,
                 ],

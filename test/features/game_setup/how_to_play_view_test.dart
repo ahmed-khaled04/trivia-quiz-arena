@@ -153,8 +153,8 @@ void main() {
       '${GameConfig.minPlayers}–${GameConfig.maxPlayers} players',
       'answers the same set of questions',
       'same highest score share the win',
-      'start a local round using the solo rules',
-      'Sending challenges to friends is planned for a later milestone',
+      'play a round using the solo rules',
+      'Only their first attempt counts',
       'My packs or Shared packs',
       'at least ${GameConfig.minQuestions} questions',
     ]) {

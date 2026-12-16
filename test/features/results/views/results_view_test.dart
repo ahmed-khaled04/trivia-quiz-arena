@@ -9,8 +9,11 @@ import 'package:quiz_arena/core/game/game_config.dart';
 import 'package:quiz_arena/core/router/app_routes.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
 import 'package:quiz_arena/core/widgets/voice_command_button.dart';
+import 'package:quiz_arena/data/models/challenge.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/game_mode.dart';
+import 'package:quiz_arena/data/models/question.dart';
+import 'package:quiz_arena/data/repositories/challenge_repository.dart';
 import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
 import 'package:quiz_arena/data/repositories/settings_repository.dart';
@@ -22,6 +25,46 @@ import 'package:quiz_arena/features/results/views/results_view.dart';
 import '../../../helpers/test_app.dart';
 import '../../game/game_test_helpers.dart' as game;
 import '../../game_setup/setup_fakes.dart' as setup;
+
+/// Records sent challenges; throws [error] when set.
+class _FakeChallengeRepository implements ChallengeRepository {
+  Exception? error;
+  final sends = <({String to, List<Question> questions, int score})>[];
+
+  @override
+  Future<Challenge> sendChallenge({
+    required String toNickname,
+    required String category,
+    required Difficulty difficulty,
+    required List<Question> questions,
+    required int senderScore,
+  }) async {
+    sends.add((to: toNickname, questions: questions, score: senderScore));
+    final failure = error;
+    if (failure != null) throw failure;
+    return Challenge(
+      id: 'c1',
+      fromNickname: 'QuizNinja',
+      toNickname: toNickname,
+      category: category,
+      difficulty: difficulty,
+      questionCount: questions.length,
+      createdAt: DateTime(2026, 12, 16),
+      status: ChallengeStatus.pending,
+      senderScore: senderScore,
+    );
+  }
+
+  @override
+  Future<List<Challenge>> getSentChallenges() => throw UnimplementedError();
+
+  @override
+  Future<List<Challenge>> getReceivedChallenges() => throw UnimplementedError();
+
+  @override
+  Future<List<Question>> getChallengeQuestions(String challengeId) =>
+      throw UnimplementedError();
+}
 
 /// A game clock the test advances by hand.
 class _Clock {
@@ -115,6 +158,7 @@ Future<GoRouter> _pump(
   WidgetTester tester,
   GameViewModel vm, {
   Size size = const Size(400, 3000),
+  ChallengeRepository? challenges,
 }) async {
   setWindowSize(tester, size);
   final router = GoRouter(
@@ -146,6 +190,8 @@ Future<GoRouter> _pump(
           value: setup.FakeSettingsRepository(),
         ),
         ChangeNotifierProvider<GameViewModel>.value(value: vm),
+        if (challenges != null)
+          Provider<ChallengeRepository>.value(value: challenges),
       ],
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
     ),
@@ -535,6 +581,103 @@ void main() {
       await _pump(tester, vm);
 
       expect(find.byType(SnackBar), findsNothing);
+    });
+  });
+
+  group('send challenge', () {
+    const challengeConfig = GameConfig(
+      mode: GameMode.challenge,
+      categoryName: 'Science',
+      difficulty: Difficulty.easy,
+      questionCount: 5,
+      friendNickname: 'WiseOwl',
+    );
+    final sendButton = find.widgetWithText(FilledButton, 'Send challenge');
+
+    testWidgets('sends the played questions and score to the friend', (
+      tester,
+    ) async {
+      final vm = await _finishedSolo(clock, config: challengeConfig);
+      addTearDown(vm.dispose);
+      final challenges = _FakeChallengeRepository();
+      await _pump(tester, vm, challenges: challenges);
+
+      expect(find.text('Challenge a friend'), findsOneWidget);
+      expect(find.text('WiseOwl'), findsOneWidget);
+
+      await tester.tap(sendButton);
+      await tester.pumpAndSettle();
+
+      final sent = challenges.sends.single;
+      expect(sent.to, 'WiseOwl');
+      expect(sent.score, 295);
+      expect(sent.questions.map((q) => q.id), [
+        for (final q in game.makeQuestions(5)) q.id,
+      ]);
+      expect(find.text('Challenge sent'), findsOneWidget);
+      expect(
+        find.text(
+          'WiseOwl will play the same 5 questions to beat your 295 '
+          'points.',
+        ),
+        findsOneWidget,
+      );
+      expect(sendButton, findsNothing);
+    });
+
+    testWidgets('shows the error and retries with a corrected nickname', (
+      tester,
+    ) async {
+      final vm = await _finishedSolo(clock, config: challengeConfig);
+      addTearDown(vm.dispose);
+      final challenges = _FakeChallengeRepository()
+        ..error = Exception('No player is called "WiseOwl".');
+      await _pump(tester, vm, challenges: challenges);
+
+      await tester.tap(sendButton);
+      await tester.pumpAndSettle();
+      expect(find.text('No player is called "WiseOwl".'), findsOneWidget);
+
+      challenges.error = null;
+      await tester.enterText(find.byType(TextField), 'WiseOwl2');
+      await tester.pump();
+      expect(find.text('No player is called "WiseOwl".'), findsNothing);
+      await tester.tap(sendButton);
+      await tester.pumpAndSettle();
+
+      expect(challenges.sends.map((s) => s.to), ['WiseOwl', 'WiseOwl2']);
+      expect(find.text('Challenge sent'), findsOneWidget);
+    });
+
+    testWidgets('not shown when answering a received challenge', (
+      tester,
+    ) async {
+      const received = GameConfig(
+        mode: GameMode.challenge,
+        categoryName: 'Science',
+        difficulty: Difficulty.easy,
+        questionCount: 5,
+        challengeId: 'c7',
+      );
+      final vm = await _finishedSolo(clock, config: received);
+      addTearDown(vm.dispose);
+      final challenges = _FakeChallengeRepository();
+      await _pump(tester, vm, challenges: challenges);
+
+      expect(find.text('Final score'), findsOneWidget);
+      expect(find.text('Challenge a friend'), findsNothing);
+      expect(challenges.sends, isEmpty);
+    });
+
+    testWidgets('a solo game shows no card and needs no repository', (
+      tester,
+    ) async {
+      final vm = await _finishedSolo(clock);
+      addTearDown(vm.dispose);
+      await _pump(tester, vm);
+
+      expect(find.text('Final score'), findsOneWidget);
+      expect(find.text('Challenge a friend'), findsNothing);
     });
   });
 }

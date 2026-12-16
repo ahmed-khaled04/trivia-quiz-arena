@@ -76,8 +76,9 @@ class GameSetupViewModel extends ChangeNotifier {
   String? _pendingPackTitle;
 
   /// Pre-fills the selections from a previous game's [config]: difficulty,
-  /// question count, pass-and-play names and the category (matched by id
-  /// once categories load) or the pack (matched by title once packs load).
+  /// question count, pass-and-play names, the challenged friend and the
+  /// category (matched by id once categories load) or the pack (matched by
+  /// title once packs load).
   /// Anything that cannot be restored keeps its default.
   void _applyInitialConfig(GameConfig config) {
     _difficulty = config.difficulty;
@@ -93,6 +94,7 @@ class GameSetupViewModel extends ChangeNotifier {
         ..clear()
         ..addAll(names);
     }
+    if (isChallenge) _friendNickname = config.friendNickname ?? '';
     final categoryId = config.categoryId;
     if (usesPacks) {
       _pendingPackTitle = config.categoryName;
@@ -293,9 +295,8 @@ class GameSetupViewModel extends ChangeNotifier {
 
   // ---- Challenge ----
 
-  // MS1: the friend is only validated here. Sending the challenge through
-  // ChallengeRepository is wired in a later milestone; for now Start plays
-  // the round like a solo game.
+  // The friend is validated here and kept in the game settings; Results
+  // sends them the played questions and score once the game ends.
 
   String get friendNickname => _friendNickname;
 
@@ -344,6 +345,8 @@ class GameSetupViewModel extends ChangeNotifier {
 
   /// Builds the game settings. [playerNames] (trimmed) are used in
   /// pass-and-play; the other modes have one player, [singlePlayerName].
+  /// A challenge uses the default timer, as the friend does when playing
+  /// it, so both get the same time per question.
   GameConfig buildConfig(List<String> playerNames) {
     final pack = _selectedPack;
     final category = _selectedCategory;
@@ -357,11 +360,16 @@ class GameSetupViewModel extends ChangeNotifier {
       playerNames: isPassAndPlay
           ? [for (final n in playerNames) n.trim()]
           : const [singlePlayerName],
-      rules: ScoringRules(
-        questionDuration: Duration(seconds: _gameplayPrefs.secondsPerQuestion),
-      ),
+      rules: isChallenge
+          ? const ScoringRules()
+          : ScoringRules(
+              questionDuration: Duration(
+                seconds: _gameplayPrefs.secondsPerQuestion,
+              ),
+            ),
       showCorrectAnswer: _gameplayPrefs.showCorrectAnswer,
       vibrateOnAnswer: _gameplayPrefs.vibrateOnAnswer,
+      friendNickname: isChallenge ? _friendNickname.trim() : null,
     );
   }
 
