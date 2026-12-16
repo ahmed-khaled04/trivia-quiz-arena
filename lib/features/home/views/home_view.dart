@@ -65,14 +65,27 @@ class _HomeBody extends StatelessWidget {
   }
 
   /// Refreshes and, if it fails while the dashboard is shown, tells the
-  /// player with a SnackBar.
+  /// player why with a SnackBar that can retry.
   Future<void> _onRefresh(BuildContext context) async {
     final vm = context.read<HomeViewModel>();
     final messenger = ScaffoldMessenger.of(context);
     await vm.refresh();
     final error = vm.errorMessage;
     if (error != null && vm.hasData) {
-      messenger.showSnackBar(SnackBar(content: Text(error)));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(error),
+            persist: false,
+            action: SnackBarAction(
+              label: 'Retry',
+              onPressed: () {
+                if (context.mounted) _onRefresh(context);
+              },
+            ),
+          ),
+        );
     }
   }
 }

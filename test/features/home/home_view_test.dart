@@ -9,6 +9,7 @@ import 'package:quiz_arena/data/models/category.dart';
 import 'package:quiz_arena/data/models/daily_challenge.dart';
 import 'package:quiz_arena/data/models/difficulty.dart';
 import 'package:quiz_arena/data/models/question.dart';
+import 'package:quiz_arena/data/remote/api_exception.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
 import 'package:quiz_arena/data/repositories/quiz_repository.dart';
 import 'package:quiz_arena/core/router/app_router.dart';
@@ -28,7 +29,7 @@ class _SwitchableQuizRepository implements QuizRepository {
 
   @override
   Future<DailyChallenge> getDailyChallenge() async {
-    if (fail) throw Exception('offline');
+    if (fail) throw const NoConnectionException();
     return DailyChallenge(
       date: DateTime(2026),
       categoryId: 9,
@@ -125,6 +126,34 @@ void main() {
     expect(find.text('General Knowledge'), findsOneWidget);
     expect(find.byType(DailyChallengeCard), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
+
+    // The SnackBar gives the reason; Retry fails once more, then works.
+    final reason = find.text(const NoConnectionException().message);
+    expect(reason, findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(reason, findsOneWidget);
+
+    quiz.fail = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byType(DailyChallengeCard), findsOneWidget);
+  });
+
+  testWidgets('a failed first load shows the reason and can be retried', (
+    tester,
+  ) async {
+    setWindowSize(tester, const Size(390, 844));
+    final quiz = _SwitchableQuizRepository()..fail = true;
+    await tester.pumpWidget(_home(quiz));
+    await tester.pumpAndSettle();
+    expect(find.text(const NoConnectionException().message), findsOneWidget);
+
+    quiz.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DailyChallengeCard), findsOneWidget);
   });
 
   testWidgets('the bell opens Notifications and Back returns to Home', (

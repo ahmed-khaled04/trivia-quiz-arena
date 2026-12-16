@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/models/daily_challenge.dart';
 import '../../../data/models/player.dart';
+import '../../../data/remote/api_exception.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/quiz_repository.dart';
 
@@ -77,6 +78,8 @@ class HomeViewModel extends ChangeNotifier {
 
     try {
       _dailyChallenge = await _quizRepository.getDailyChallenge();
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
     } catch (_) {
       _errorMessage = "Couldn't load today's challenge. Please try again.";
     } finally {

@@ -8,6 +8,7 @@ import '../../../core/game/game_engine.dart';
 import '../../../data/models/game_mode.dart';
 import '../../../data/models/match_result.dart';
 import '../../../data/models/question.dart';
+import '../../../data/remote/api_exception.dart';
 import '../../../data/repositories/player_stats_repository.dart';
 import '../../../data/repositories/quiz_repository.dart';
 
@@ -92,11 +93,12 @@ class GameViewModel extends ChangeNotifier {
         difficulty: config.difficulty,
         amount: config.questionCount,
       );
-    } catch (_) {
+    } catch (e) {
       if (generation != _generation) return false;
       _isLoading = false;
-      _errorMessage =
-          "Couldn't load questions. Check your connection and try again.";
+      _errorMessage = e is ApiException
+          ? e.message
+          : "Couldn't load questions. Check your connection and try again.";
       _notify();
       return false;
     }
