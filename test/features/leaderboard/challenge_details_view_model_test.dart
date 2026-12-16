@@ -110,6 +110,9 @@ void main() {
     expect(config.secondsPerQuestion, 20);
     expect(config.showCorrectAnswer, isFalse);
     expect(config.vibrateOnAnswer, isFalse);
+    // The score is queued with the challenge, so only the first attempt
+    // counts.
+    expect(config.challengeId, 'c7');
   });
 
   test("fetches this challenge's questions", () async {

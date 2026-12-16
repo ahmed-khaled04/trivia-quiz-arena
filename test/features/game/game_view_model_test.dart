@@ -468,6 +468,26 @@ void main() {
       });
     });
 
+    test('a challenge game is saved with its challenge id', () {
+      runFake((async, vm, _, stats) {
+        const config = GameConfig(
+          mode: GameMode.challenge,
+          categoryName: 'Science',
+          difficulty: Difficulty.easy,
+          questionCount: 5,
+          challengeId: 'c7',
+        );
+        start(async, vm, config, 5);
+        for (var i = 0; i < 5; i++) {
+          vm.selectAnswer(rightAnswer(vm));
+          vm.nextQuestion();
+        }
+        async.flushMicrotasks();
+
+        expect(stats.saved.single.challengeId, 'c7');
+      });
+    });
+
     test('a failed save keeps the result and reports it', () {
       runFake((async, vm, _, stats) {
         start(async, vm, soloConfig(), 1);

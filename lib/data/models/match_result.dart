@@ -33,6 +33,7 @@ class MatchResult {
     required this.totalScore,
     required this.answers,
     this.playerScores = const [],
+    this.challengeId,
   });
 
   factory MatchResult.fromJson(Map<String, dynamic> json) => MatchResult(
@@ -50,6 +51,7 @@ class MatchResult {
       for (final p in (json['playerScores'] as List? ?? const []))
         PlayerScore.fromJson(p as Map<String, dynamic>),
     ],
+    challengeId: json['challengeId'] as String?,
   );
 
   final String id;
@@ -65,6 +67,10 @@ class MatchResult {
   /// Per-player scores; only filled for pass-and-play.
   final List<PlayerScore> playerScores;
 
+  /// The friend challenge this match answered; null for any other match.
+  /// Its score is queued with this id so only the first attempt counts.
+  final String? challengeId;
+
   int get correctCount => answers.where((a) => a.isCorrect).length;
 
   /// Fraction of correct answers from 0.0 to 1.0.
@@ -79,6 +85,7 @@ class MatchResult {
     'totalScore': totalScore,
     'answers': [for (final a in answers) a.toJson()],
     'playerScores': [for (final p in playerScores) p.toJson()],
+    if (challengeId != null) 'challengeId': challengeId,
   };
 
   @override

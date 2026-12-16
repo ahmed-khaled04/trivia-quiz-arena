@@ -41,7 +41,11 @@ class SqlitePlayerStatsRepository implements PlayerStatsRepository {
   Future<void> saveMatch(MatchResult result) async {
     final player = _authRepository.currentPlayer;
     if (player == null) throw Exception('Sign in to save your matches.');
-    await _matchDao.saveMatch(result, player: player);
+    await _matchDao.saveMatch(
+      result,
+      player: player,
+      challengeId: result.challengeId,
+    );
     // The score is queued now. Upload it in the background if the player
     // is online; the game does not wait for the upload.
     unawaited(_syncService.requestSync());
