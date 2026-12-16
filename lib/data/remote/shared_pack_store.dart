@@ -31,4 +31,40 @@ class SharedPackStore {
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }, timeout: _timeout);
+
+  /// The newest shared packs, leaving out the ones [exceptAuthorUid] shared.
+  ///
+  /// Their own packs are filtered here, not in the query: Firestore cannot
+  /// order by `updatedAt` with a "not equal" filter on another field.
+  Future<List<QuestionPack>> getSharedPacks({
+    required String exceptAuthorUid,
+  }) async {
+    final snapshot = await _packs
+        .orderBy('updatedAt', descending: true)
+        .limit(50)
+        .get();
+    return [
+      for (final doc in snapshot.docs)
+        if (doc.data()['authorUid'] != exceptAuthorUid) _packFrom(doc),
+    ];
+  }
+
+  static QuestionPack _packFrom(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final data = doc.data();
+    return QuestionPack(
+      id: doc.id,
+      title: data['title'] as String,
+      description: data['description'] as String? ?? '',
+      authorName: data['authorName'] as String,
+      isShared: true,
+      // Null while a pack shared from this phone waits for the server time.
+      updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      questions: [
+        for (final question in data['questions'] as List)
+          PackQuestion.fromJson(Map<String, dynamic>.from(question as Map)),
+      ],
+    );
+  }
 }

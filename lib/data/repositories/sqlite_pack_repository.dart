@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../local/pack_dao.dart';
 import '../models/question_pack.dart';
 import '../remote/shared_pack_store.dart';
@@ -28,9 +30,19 @@ class SqlitePackRepository implements PackRepository {
     return _packDao.getPacks(player.id);
   }
 
-  /// Shared packs come from Firestore (added in the "Share packs" task).
+  /// Packs other players shared, from Firestore. Returns an empty list when
+  /// they cannot be loaded (for example offline with nothing cached), so the
+  /// player's own packs still show.
   @override
-  Future<List<QuestionPack>> getSharedPacks() async => const [];
+  Future<List<QuestionPack>> getSharedPacks() async {
+    final player = _authRepository.currentPlayer;
+    if (player == null) return const [];
+    try {
+      return await _sharedStore.getSharedPacks(exceptAuthorUid: player.id);
+    } on FirebaseException {
+      return const [];
+    }
+  }
 
   @override
   Future<QuestionPack> savePack(QuestionPack pack) async {
