@@ -172,9 +172,11 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // Friend challenges with the exact question set. The sender creates one
-    // as "pending" with no receiver score. Never deleted.
+    // Friend challenges with the exact question set. Only the two players
+    // can list them. The sender creates one as "pending" with no receiver
+    // score. Never deleted.
     match /challenges/{id} {
+      allow list: if request.auth != null && isPlayerOf(resource.data);
       allow create: if request.auth != null
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid != request.auth.uid
@@ -182,6 +184,11 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.receiverScore == null
         && request.resource.data.createdAt == request.time;
+    }
+
+    function isPlayerOf(challenge) {
+      return request.auth.uid == challenge.fromUid
+        || request.auth.uid == challenge.toUid;
     }
 
     // The questions are checked by the app; here only their number.

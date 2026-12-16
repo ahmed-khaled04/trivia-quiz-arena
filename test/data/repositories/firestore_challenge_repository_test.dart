@@ -29,6 +29,21 @@ class _OfflineFirestore extends FakeFirebaseFirestore {
       throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
 }
 
+/// Fails the first request for challenges, then answers from what is stored,
+/// like a server read that fails and the device's copy that still works.
+class _FlakyFirestore extends FakeFirebaseFirestore {
+  var _failed = false;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) {
+    if (path == 'challenges' && !_failed) {
+      _failed = true;
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    }
+    return super.collection(path);
+  }
+}
+
 Question _question(String id) => Question(
   id: id,
   category: 'Science & Nature',
@@ -194,6 +209,125 @@ void main() {
 
     test('throws when Firestore cannot be reached', () {
       expect(send(store: _OfflineFirestore()), throwsA(isA<Exception>()));
+    });
+  });
+
+  group('challenge lists', () {
+    test('the sender sees it as sent, the receiver as received', () async {
+      final sent = await send();
+
+      final anaSent = await repository().getSentChallenges();
+      final anaReceived = await repository().getReceivedChallenges();
+      auth.currentPlayer = _bo;
+      final boSent = await repository().getSentChallenges();
+      final boReceived = await repository().getReceivedChallenges();
+
+      expect(anaSent.single.id, sent.id);
+      expect(anaSent.single.direction, ChallengeDirection.sent);
+      expect(anaSent.single.opponentNickname, 'BoTheBold');
+      expect(anaReceived, isEmpty);
+      expect(boSent, isEmpty);
+      expect(boReceived.single.id, sent.id);
+      expect(boReceived.single.direction, ChallengeDirection.received);
+      expect(boReceived.single.opponentNickname, 'Ana');
+    });
+
+    test('reads every field back', () async {
+      final sent = await send(senderScore: 650);
+
+      final challenge = (await repository().getSentChallenges()).single;
+
+      expect(challenge.fromNickname, 'Ana');
+      expect(challenge.toNickname, 'BoTheBold');
+      expect(challenge.category, 'Science & Nature');
+      expect(challenge.difficulty, Difficulty.hard);
+      expect(challenge.questionCount, 2);
+      expect(challenge.status, ChallengeStatus.pending);
+      expect(challenge.senderScore, 650);
+      expect(challenge.receiverScore, isNull);
+      expect(challenge, sent);
+    });
+
+    test('shows the receiver\'s result once it is in', () async {
+      final sent = await send();
+      await firestore.doc('challenges/${sent.id}').update({
+        'receiverScore': 900,
+        'status': 'completed',
+      });
+
+      final challenge = (await repository().getSentChallenges()).single;
+
+      expect(challenge.receiverScore, 900);
+      expect(challenge.status, ChallengeStatus.completed);
+    });
+
+    test('only shows the player\'s own challenges', () async {
+      await send();
+      auth.currentPlayer = _cy;
+
+      expect(await repository().getSentChallenges(), isEmpty);
+      expect(await repository().getReceivedChallenges(), isEmpty);
+    });
+
+    test('lists several challenges', () async {
+      await send();
+      await send(to: 'Cyra');
+
+      final sent = await repository().getSentChallenges();
+
+      expect(
+        sent.map((c) => c.toNickname),
+        unorderedEquals(['BoTheBold', 'Cyra']),
+      );
+    });
+
+    test('leaves out broken documents', () async {
+      await send();
+      await firestore.collection('challenges').add({
+        'fromUid': 'uid-ana',
+        'toUid': 'uid-cy',
+        'status': 'archived',
+      });
+
+      expect(await repository().getSentChallenges(), hasLength(1));
+    });
+
+    test('is empty when signed out', () async {
+      await send();
+      auth.currentPlayer = null;
+
+      expect(await repository().getSentChallenges(), isEmpty);
+      expect(await repository().getReceivedChallenges(), isEmpty);
+    });
+
+    test('uses the device copy when the server read fails', () async {
+      final flaky = _FlakyFirestore();
+      await flaky.doc('challenges/c1').set({
+        'fromUid': 'uid-ana',
+        'toUid': 'uid-bo',
+        'fromNickname': 'Ana',
+        'toNickname': 'BoTheBold',
+        'category': 'Science & Nature',
+        'difficulty': 'hard',
+        'questionCount': 1,
+        'questions': [_question('q1').toJson()],
+        'senderScore': 300,
+        'receiverScore': null,
+        'status': 'pending',
+        'createdAt': Timestamp.fromDate(DateTime(2026, 12, 1)),
+      });
+
+      final sent = await repository(flaky).getSentChallenges();
+
+      expect(sent.single.id, 'c1');
+      expect(sent.single.createdAt, DateTime(2026, 12, 1));
+    });
+
+    test('is empty instead of failing when offline', () async {
+      final offline = repository(_OfflineFirestore());
+
+      expect(await offline.getSentChallenges(), isEmpty);
+      expect(await offline.getReceivedChallenges(), isEmpty);
     });
   });
 }

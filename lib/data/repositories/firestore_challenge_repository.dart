@@ -15,7 +15,7 @@ import 'auth_repository.dart';
 ///
 /// The friend is found by nickname in Jana's `nicknames/{lowercase}`
 /// documents. It becomes the app's challenge repository once it can also
-/// list challenges and load their questions.
+/// load a challenge's questions.
 class FirestoreChallengeRepository {
   FirestoreChallengeRepository(this._firestore, {required this._auth});
 
@@ -32,6 +32,39 @@ class FirestoreChallengeRepository {
 
   CollectionReference<Map<String, dynamic>> get _challenges =>
       _firestore.collection('challenges');
+
+  Future<List<Challenge>> getSentChallenges() =>
+      _list('fromUid', ChallengeDirection.sent);
+
+  Future<List<Challenge>> getReceivedChallenges() =>
+      _list('toUid', ChallengeDirection.received);
+
+  /// The player's challenges where [field] is their uid. Without a
+  /// connection the copies Firestore keeps on the device are used, so
+  /// Profile still works offline; when there are none, the list is empty.
+  Future<List<Challenge>> _list(
+    String field,
+    ChallengeDirection direction,
+  ) async {
+    final uid = _auth.currentPlayer?.id;
+    if (uid == null) return const [];
+    Query<Map<String, dynamic>> query() =>
+        _challenges.where(field, isEqualTo: uid);
+
+    QuerySnapshot<Map<String, dynamic>> snapshot;
+    try {
+      snapshot = await query().get().timeout(timeout);
+    } on Object {
+      try {
+        snapshot = await query().get(const GetOptions(source: Source.cache));
+      } on Object {
+        return const [];
+      }
+    }
+    return List.unmodifiable(
+      snapshot.docs.map((doc) => _challenge(doc, direction)).nonNulls,
+    );
+  }
 
   Future<Challenge> sendChallenge({
     required String toNickname,
@@ -114,4 +147,44 @@ class FirestoreChallengeRepository {
 
   static Exception _noPlayer(String nickname) =>
       Exception('No player is called "${nickname.trim()}".');
+
+  /// A broken document is left out instead of failing the whole list.
+  static Challenge? _challenge(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    ChallengeDirection direction,
+  ) {
+    final data = doc.data();
+    final from = data['fromNickname'];
+    final to = data['toNickname'];
+    final category = data['category'];
+    final status = ChallengeStatus.values.asNameMap()[data['status']];
+    final senderScore = data['senderScore'];
+    final questionCount = data['questionCount'];
+    if (from is! String ||
+        to is! String ||
+        category is! String ||
+        status == null ||
+        senderScore is! num ||
+        questionCount is! num) {
+      return null;
+    }
+    final difficulty = data['difficulty'];
+    final createdAt = data['createdAt'];
+    final receiverScore = data['receiverScore'];
+    return Challenge(
+      id: doc.id,
+      fromNickname: from,
+      toNickname: to,
+      category: category,
+      difficulty: Difficulty.fromName(difficulty is String ? difficulty : null),
+      questionCount: questionCount.toInt(),
+      // Null only for a challenge sent from this device that the server has
+      // not stamped yet.
+      createdAt: createdAt is Timestamp ? createdAt.toDate() : DateTime.now(),
+      status: status,
+      senderScore: senderScore.toInt(),
+      receiverScore: receiverScore is num ? receiverScore.toInt() : null,
+      direction: direction,
+    );
+  }
 }
